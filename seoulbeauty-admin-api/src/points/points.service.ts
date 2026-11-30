@@ -95,7 +95,7 @@ export class PointsService {
       if (e instanceof HttpException) throw e;
       const err = e as { code?: string; errno?: number; message?: string };
       if (UNAVAILABLE_CODES.includes(err?.code || '') || UNAVAILABLE_ERRNO.includes(err?.errno || 0)) {
-        this.log.warn(`write database unavailable: ${err.code}`);
+        this.log.warn(`write database unavailable: ${err.code} ${String(err.message || '').slice(0, 200)}`);
         throw new ServiceUnavailableException({ error: 'write_unavailable' });
       }
       if (['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(err?.code || '') || [1205, 1213].includes(err?.errno || 0)) {
