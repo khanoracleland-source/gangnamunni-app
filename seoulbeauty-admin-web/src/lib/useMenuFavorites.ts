@@ -36,6 +36,13 @@ export function useMenuFavorites(enabled: boolean): MenuFavorites {
     return () => controller.abort();
   }, [enabled]);
 
+  // The message of a refused change goes away by itself after a while.
+  useEffect(() => {
+    if (failed === null) return;
+    const timer = window.setTimeout(() => setFailed(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [failed]);
+
   const toggle = useCallback((key: string) => {
     const before = latest.current;
     if (before === null || inFlight.current.has(key)) return;

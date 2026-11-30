@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import AlertBell from "./alerts/AlertBell";
 import Icon from "./Icon";
 import LangSelect from "./LangSelect";
@@ -140,6 +140,15 @@ export default function AdminShell({ admin, features = null, title, description,
   const starred = new Set(fav.keys ?? []);
   // The first page group (not the stars) starts open.
   const firstGroup = menu.findIndex((g) => g.key !== FAVORITES_GROUP_KEY);
+  // A starred page moves to another list and its button is built again: the keyboard focus goes back to it (for a moment after the press only).
+  const lastStar = useRef<{ key: string; at: number } | null>(null);
+  useLayoutEffect(() => {
+    const last = lastStar.current;
+    if (!last || Date.now() - last.at > 4000) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    sidebarRef.current?.querySelector<HTMLElement>(`[data-nav-star="${CSS.escape(last.key)}"]`)?.focus({ preventScroll: true });
+  }, [fav.keys]);
   const starButton = (item: MenuItem, name: string) => {
     if (fav.keys === null) return null;
     const on = starred.has(item.key);
@@ -150,38 +159,51 @@ export default function AdminShell({ admin, features = null, title, description,
         className={`nav-star${on ? " is-on" : ""}${busy ? " is-pending" : ""}`}
         aria-pressed={on}
         aria-busy={busy || undefined}
+        data-nav-star={item.key}
         aria-label={t("menu.star.label", { name })}
         title={on ? t("menu.star.remove") : t("menu.star.add")}
-        onClick={() => { if (!busy) fav.toggle(item.key); }}
+        onClick={() => { if (busy) return; lastStar.current = { key: item.key, at: Date.now() }; fav.toggle(item.key); }}
       >
         <Icon name="star" size={16} />
       </button>
     );
   };
+  const starError = (item: MenuItem) => fav.failed === item.key ? (
+    <p className="nav-star-err" role="alert">
+      <span>{t("menu.star.failed")}</span>
+      <button type="button" onClick={() => { lastStar.current = { key: item.key, at: Date.now() }; fav.toggle(item.key); }}>{t("menu.star.retry")}</button>
+    </p>
+  ) : null;
   const renderItem = (item: MenuItem) => {
     const label = item.label[locale];
     const star = starButton(item, label);
     if (item.status === "new") {
       const active = isActiveRoute(pathname, item.href);
       return (
-        <li key={item.key} className={`nav-row${star ? " nav-row--star" : ""}${active ? " is-current" : ""}`}>
-          {star}
-          <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} onClick={() => setDrawerOpen(false)}>
-            <span className="nav-item__label">{label}</span>
-            {item.key === "hospital_archive" && dueBadge > 0 ? (
-              <span className="nav-badge" role="img" aria-label={t("menu.archiveDue", { n: dueBadge })} title={t("menu.archiveDue", { n: dueBadge })}>{dueBadge}</span>
-            ) : null}
-          </Link>
+        <li key={item.key}>
+          <div className={`nav-row${star ? " nav-row--star" : ""}${active ? " is-current" : ""}`}>
+            {star}
+            <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} onClick={() => setDrawerOpen(false)}>
+              <span className="nav-item__label">{label}</span>
+              {item.key === "hospital_archive" && dueBadge > 0 ? (
+                <span className="nav-badge" role="img" aria-label={t("menu.archiveDue", { n: dueBadge })} title={t("menu.archiveDue", { n: dueBadge })}>{dueBadge}</span>
+              ) : null}
+            </Link>
+          </div>
+          {starError(item)}
         </li>
       );
     }
     return (
-      <li key={item.key} className={`nav-row${star ? " nav-row--star" : ""}`}>
-        {star}
-        <a href={item.href} className="nav-item" title={t("menu.legacyHint")}>
-          <span className="nav-item__label">{label}</span>
-          <span className="tag">{t("menu.legacy")}</span>
-        </a>
+      <li key={item.key}>
+        <div className={`nav-row${star ? " nav-row--star" : ""}`}>
+          {star}
+          <a href={item.href} className="nav-item" title={t("menu.legacyHint")}>
+            <span className="nav-item__label">{label}</span>
+            <span className="tag">{t("menu.legacy")}</span>
+          </a>
+        </div>
+        {starError(item)}
       </li>
     );
   };
