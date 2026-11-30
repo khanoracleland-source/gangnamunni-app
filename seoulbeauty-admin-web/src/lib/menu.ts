@@ -149,7 +149,7 @@ const MENU: MenuGroup[] = [
       legacy("faq", "admin_faq.php", "FAQ 관리", "FAQ", "help"),
       legacy("qna", "admin_qna.php", "Q&A 관리", "Q&A", "help"),
       legacy("coupons", "admin_coupons.php", "쿠폰 관리", "Coupons", "tag"),
-      legacy("points", "admin_points.php", "포인트 관리", "Points", "coin"),
+      { ...legacy("points", "admin_points.php", "포인트 관리", "Points", "coin"), superOnly: true },
       legacy("membership", "admin_membership.php", "회원등급 관리", "Membership levels", "star"),
       legacy("rankings", "admin_rankings.php", "병원 랭킹 관리", "Hospital rankings", "chart"),
       legacy("hospital_news", "admin_hospital_news.php", "병원 소식 관리", "Hospital news", "sheet"),
@@ -226,7 +226,7 @@ const MENU: MenuGroup[] = [
 ];
 
 /** Pages that exist in this panel once the server has switched them on: menu key -> route (without basePath). */
-const FEATURE_ROUTES: Record<"hospitals" | "doctors" | "treatments" | "treatmentUnits" | "hospitalApply" | "admins" | "bookings" | "consultations" | "payments" | "members" | "notifications", { key: string; href: string }> = {
+const FEATURE_ROUTES: Record<"hospitals" | "doctors" | "treatments" | "treatmentUnits" | "hospitalApply" | "admins" | "bookings" | "consultations" | "payments" | "members" | "points" | "notifications", { key: string; href: string }> = {
   hospitals: { key: "hospitals", href: "/hospitals" },
   doctors: { key: "doctors", href: "/doctors" },
   hospitalApply: { key: "hospital_apply", href: "/hospital-apply" },
@@ -237,6 +237,7 @@ const FEATURE_ROUTES: Record<"hospitals" | "doctors" | "treatments" | "treatment
   consultations: { key: "consultations", href: "/consultations" },
   payments: { key: "booking_revenue", href: "/payments" },
   members: { key: "members", href: "/members" },
+  points: { key: "points", href: "/points" },
   notifications: { key: "send_notification", href: "/notifications" },
 };
 

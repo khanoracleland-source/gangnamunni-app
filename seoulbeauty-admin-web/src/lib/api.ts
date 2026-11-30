@@ -19,7 +19,7 @@ export type Admin = {
  * `treatmentUnits`: the price units page is open (read); `treatmentUnitsWrite`: units may be added and removed here.
  * `treatments`: the treatment master page is open (read); `treatmentsWrite`: it may be changed here; `treatmentsImages`: image files may be uploaded for it.
  */
-export type Features = { alerts: boolean; menuFavorites: boolean; notifications: boolean; notificationsSend: boolean; notificationsSchedule: boolean; hospitals: boolean; hospitalsWrite: boolean; hospitalsDelete: boolean; hospitalsReview: boolean; hospitalsOrder: boolean; doctors: boolean; doctorsWrite: boolean; doctorsOrder: boolean; doctorsDelete: boolean; hospitalsImages: boolean; hospitalsDocuments: boolean; hospitalsDoctors: boolean; hospitalsTreatments: boolean; hospitalsTreatmentsRemove: boolean; hospitalsTreatmentsPrices: boolean; hospitalsTreatmentsQuestions: boolean; hospitalsTreatmentsImages: boolean; archive: boolean; treatments: boolean; treatmentsWrite: boolean; treatmentsImages: boolean; treatmentUnits: boolean; treatmentUnitsWrite: boolean; hospitalApply: boolean; admins: boolean; adminsWrite: boolean; bookings: boolean; bookingsWrite: boolean; consultations: boolean; consultationsWrite: boolean; payments: boolean; paymentsRefund: boolean; moderation: boolean; moderationWrite: boolean; moderationEdit: boolean; moderationDelete: boolean; banners: boolean; bannersWrite: boolean; categoryBoard: boolean; categoryBoardWrite: boolean; members: boolean; membersWrite: boolean; membersPassword: boolean; membersActivity: boolean; membersStatus: boolean };
+export type Features = { alerts: boolean; menuFavorites: boolean; notifications: boolean; notificationsSend: boolean; notificationsSchedule: boolean; hospitals: boolean; hospitalsWrite: boolean; hospitalsDelete: boolean; hospitalsReview: boolean; hospitalsOrder: boolean; doctors: boolean; doctorsWrite: boolean; doctorsOrder: boolean; doctorsDelete: boolean; hospitalsImages: boolean; hospitalsDocuments: boolean; hospitalsDoctors: boolean; hospitalsTreatments: boolean; hospitalsTreatmentsRemove: boolean; hospitalsTreatmentsPrices: boolean; hospitalsTreatmentsQuestions: boolean; hospitalsTreatmentsImages: boolean; archive: boolean; treatments: boolean; treatmentsWrite: boolean; treatmentsImages: boolean; treatmentUnits: boolean; treatmentUnitsWrite: boolean; hospitalApply: boolean; admins: boolean; adminsWrite: boolean; bookings: boolean; bookingsWrite: boolean; consultations: boolean; consultationsWrite: boolean; payments: boolean; paymentsRefund: boolean; moderation: boolean; moderationWrite: boolean; moderationEdit: boolean; moderationDelete: boolean; banners: boolean; bannersWrite: boolean; categoryBoard: boolean; categoryBoardWrite: boolean; members: boolean; membersWrite: boolean; membersPassword: boolean; membersActivity: boolean; membersStatus: boolean; points: boolean; pointsWrite: boolean };
 
 export type Me = { admin: Admin; features: Features };
 
@@ -162,6 +162,8 @@ export async function fetchMe(signal?: AbortSignal): Promise<ApiResult<Me>> {
         membersPassword: obj(d.features).membersPassword === true,
         membersActivity: obj(d.features).membersActivity === true,
         membersStatus: obj(d.features).membersStatus === true,
+        points: obj(d.features).points === true,
+        pointsWrite: obj(d.features).pointsWrite === true,
         alerts: obj(d.features).alerts === true,
         menuFavorites: obj(d.features).menuFavorites === true,
         notifications: obj(d.features).notifications === true,
