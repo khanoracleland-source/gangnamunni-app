@@ -364,11 +364,45 @@ function admin_kill_session($reason = '') {
 }
 
 /**
+ * 새 관리자 로그인(NestJS/Next)의 세션 쿠키(sb_admin_sid)가 유효하면 그 계정으로 이 PHP 관리자 세션을 만든다.
+ * 새 로그인에서 만든 세션으로 기존 관리자 화면도 열기 위한 다리. ADMIN_NEST_LOGIN=1 일 때만 동작하고, 요청당 한 번만 시도한다.
+ * 만든 PHP 세션은 새 로그인 세션에 묶여 있어(ad_admin_nest_sid) 그쪽이 끝나면 sb_admin_session_guard() 가 함께 끊는다.
+ * @param mixed $connect
+ */
+function admin_login_from_nest($connect = null) {
+    static $tried = false;
+    if ($tried) return false;
+    $tried = true;
+    if (!sb_nest_login_on()) return false;
+    $hash = sb_nest_cookie_hash();
+    if ($hash === '') return false;
+    if (session_status() !== PHP_SESSION_ACTIVE) return false;
+    try {
+        $db = ($connect instanceof mysqli) ? $connect : sb_admin_db();
+        $row = sb_nest_session_row($hash, $db);
+        if (!is_array($row)) return false;
+        $nest_id = (int) $row['nest_id'];
+        $stale = (int) ($row['nest_stale'] ?? 0) === 1;
+        unset($row['nest_id'], $row['nest_stale']);
+        if (!admin_set_session($row, $db)) return false;
+        $_SESSION['ad_admin_nest_sid'] = $hash;
+        if ($stale) sb_nest_touch($db, $nest_id);
+        return true;
+    } catch (Throwable $e) {
+        error_log('[admin_login_from_nest] ' . get_class($e));
+        return false;
+    }
+}
+
+/**
  * 로그인 상태 확인
  */
 function check_admin_login() {
     global $ADMIN_ROLE_PERMISSIONS;
-    if (!isset($_SESSION['ad_admin_logged_in']) || $_SESSION['ad_admin_logged_in'] !== true) return false;
+    if (!isset($_SESSION['ad_admin_logged_in']) || $_SESSION['ad_admin_logged_in'] !== true) {
+        // PHP 세션이 없어도 새 로그인(Nest) 세션이 있으면 그것을 이어받는다.
+        if (!admin_login_from_nest()) return false;
+    }
     // 제거된 역할로 이미 로그인된 세션은 무효화한다.
     if (is_array($ADMIN_ROLE_PERMISSIONS) && !isset($ADMIN_ROLE_PERMISSIONS[$_SESSION['ad_admin_role'] ?? ''])) {
         unset($_SESSION['ad_admin_logged_in'], $_SESSION['ad_admin_role'], $_SESSION['ad_admin_id']);
@@ -603,6 +637,31 @@ function admin_logout() {
         } catch (Throwable $e) {
             error_log('[admin_logout] SSO token revoke failed: ' . get_class($e));
         }
+    }
+    // 새 로그인(Nest) 세션도 끝낸다. 남겨 두면 다음 요청에서 check_admin_login() 이 그 세션으로 곧바로 다시 로그인시킨다.
+    if (sb_nest_login_on()) {
+        $nest_hashes = array_filter(array_unique(array(sb_nest_cookie_hash(), (string) ($_SESSION['ad_admin_nest_sid'] ?? ''))));
+        $nest_db = function_exists('sb_admin_db') ? sb_admin_db() : null;
+        foreach ($nest_hashes as $nest_hash) {
+            try {
+                $stmt = $nest_db ? mysqli_prepare($nest_db, "UPDATE gangnamunni_admin_sessions SET revoked_at = NOW() WHERE token_hash = ? AND revoked_at IS NULL") : false;
+                if ($stmt) {
+                    mysqli_stmt_bind_param($stmt, 's', $nest_hash);
+                    mysqli_stmt_execute($stmt);
+                    mysqli_stmt_close($stmt);
+                }
+            } catch (Throwable $e) {
+                error_log('[admin_logout] nest session revoke failed: ' . get_class($e));
+            }
+        }
+        setcookie('sb_admin_sid', '', [
+            'expires' => time() - 3600,
+            'path' => '/',
+            'secure' => true,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        unset($_COOKIE['sb_admin_sid']);
     }
     // DB 실패와 무관하게 쿠키는 항상 지운다 → 이 브라우저에서 SSO 자동 재로그인 불가
     setcookie('sb_sso_token', '', [

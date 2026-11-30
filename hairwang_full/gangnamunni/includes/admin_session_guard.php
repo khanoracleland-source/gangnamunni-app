@@ -78,6 +78,73 @@ function sb_admin_live_row($admin_id, $connect = null) {
     return $row;
 }
 
+/**
+ * 새 관리자 로그인(NestJS/Next)을 쓰는지 — Apache `SetEnv ADMIN_NEST_LOGIN 1` (기본 꺼짐).
+ * 켜면: 로그인은 /admin-next/login 에서만 하고, 거기서 만든 세션(쿠키 sb_admin_sid)으로 이 PHP 관리자도 열린다.
+ */
+function sb_nest_login_on() {
+    $v = getenv('ADMIN_NEST_LOGIN');
+    if ($v === false || $v === '') $v = $_SERVER['ADMIN_NEST_LOGIN'] ?? ($_SERVER['REDIRECT_ADMIN_NEST_LOGIN'] ?? '');
+    return (string) $v === '1';
+}
+
+/** 새 로그인 세션의 쿠키 → SHA-256 해시(DB 에는 해시만 있다). 쿠키가 없거나 형식이 다르면 ''. */
+function sb_nest_cookie_hash() {
+    $t = $_COOKIE['sb_admin_sid'] ?? '';
+    if (!is_string($t) || !preg_match('/^[A-Za-z0-9_-]{43}$/', $t)) return '';
+    return hash('sha256', $t);
+}
+
+/** 새 로그인의 "가만히 있으면 끊기는" 시간(초) — admin-api 의 ADMIN_SESSION_IDLE_HOURS 와 같은 값(기본 24시간). */
+function sb_nest_idle_seconds() {
+    $h = getenv('ADMIN_SESSION_IDLE_HOURS');
+    if ($h === false || $h === '') $h = $_SERVER['ADMIN_SESSION_IDLE_HOURS'] ?? 24;
+    $h = (float) $h;
+    if ($h <= 0) $h = 24;
+    return (int) round($h * 3600);
+}
+
+/**
+ * 새 로그인 세션 한 건 + 그 계정(gangnamunni_admins 전체 열). 유효(폐기·만료·유휴 초과·계정 비활성·비밀번호 세대 불일치 아님)할 때만 행을 돌려준다.
+ * @return array|false|null  array = 유효, false = 무효, null = 확인 불가(DB 오류)
+ */
+function sb_nest_session_row($hash, $db) {
+    if (!is_string($hash) || $hash === '' || !$db) return null;
+    try {
+        $stmt = mysqli_prepare($db,
+            "SELECT s.id AS nest_id, (s.last_seen_at < NOW() - INTERVAL 5 MINUTE) AS nest_stale, a.*
+               FROM gangnamunni_admin_sessions s
+               JOIN gangnamunni_admins a ON a.id = s.admin_id
+              WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > NOW()
+                AND s.last_seen_at > NOW() - INTERVAL ? SECOND
+                AND a.is_active = 1 AND s.cred_epoch = a.cred_epoch
+              LIMIT 1");
+        if (!$stmt) return null;
+        $idle = sb_nest_idle_seconds();
+        mysqli_stmt_bind_param($stmt, 'si', $hash, $idle);
+        if (!mysqli_stmt_execute($stmt)) { mysqli_stmt_close($stmt); return null; }
+        $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        mysqli_stmt_close($stmt);
+        return $row ? $row : false;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+/** 마지막 활동 시각 갱신(5분에 한 번이면 충분 — 유휴 한도가 시간 단위). */
+function sb_nest_touch($db, $nest_id) {
+    try {
+        $stmt = mysqli_prepare($db, "UPDATE gangnamunni_admin_sessions SET last_seen_at = NOW() WHERE id = ?");
+        if ($stmt) {
+            $nest_id = (int) $nest_id;
+            mysqli_stmt_bind_param($stmt, 'i', $nest_id);
+            mysqli_stmt_execute($stmt);
+            mysqli_stmt_close($stmt);
+        }
+    } catch (Throwable $e) {
+    }
+}
+
 /** 관리자 키만 제거(같은 세션의 그누보드 회원 로그인은 유지). */
 function sb_admin_session_clear($reason = '') {
     $id = (int) ($_SESSION['ad_admin_id'] ?? 0);
@@ -131,6 +198,17 @@ function sb_admin_session_guard($connect = null) {
     if ($reason !== '') {
         sb_admin_session_clear($reason);
         return $checked[$sid] = false;
+    }
+
+    // 새 로그인(Nest)에서 이어받은 세션은 그 세션이 살아 있는 동안만 유효하다(그쪽에서 로그아웃·만료·비밀번호 변경이면 여기서도 끊긴다).
+    if (!empty($_SESSION['ad_admin_nest_sid']) && sb_nest_login_on()) {
+        $nest_db = ($connect instanceof mysqli) ? $connect : sb_admin_db();
+        $nest = sb_nest_session_row((string) $_SESSION['ad_admin_nest_sid'], $nest_db);
+        if ($nest === false) {
+            sb_admin_session_clear('nest_revoked');
+            return $checked[$sid] = false;
+        }
+        if (is_array($nest) && (int) ($nest['nest_stale'] ?? 0) === 1) sb_nest_touch($nest_db, $nest['nest_id']);
     }
 
     // 권한에 영향 없는 표시용 필드는 최신값으로 동기화

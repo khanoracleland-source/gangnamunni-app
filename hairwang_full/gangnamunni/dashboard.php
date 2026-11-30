@@ -28,14 +28,15 @@ function dashboard_safe_return_url($value) {
 // 로그아웃
 if (isset($_GET['logout'])) {
     admin_logout();
-    header('Location: dashboard.php');
+    header('Location: ' . (sb_nest_login_on() ? '/admin-next/login?out=1' : 'dashboard.php'));
     exit;
 }
 
 $return_url = dashboard_safe_return_url($_POST['return'] ?? $_GET['return'] ?? 'dashboard.php');
 
 // 로그인 처리 (DB 기반 admin_login)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
+// 새 로그인(ADMIN_NEST_LOGIN=1)을 쓰면 이 화면의 비밀번호 로그인은 닫는다.
+if (!sb_nest_login_on() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     $username = $_POST['username'] ?? '';
     $password = $_POST['password'] ?? '';
     if (admin_login($username, $password, $connect)) {
@@ -74,6 +75,13 @@ if ($is_logged_in && $return_url === 'dashboard.php' && function_exists('is_hosp
         exit;
     }
     header('Location: ' . $landing_page);
+    exit;
+}
+
+// 새 로그인을 쓰면 비로그인 방문자는 /admin-next/login 으로 보낸다(로그인 뒤 원래 페이지로 돌아온다). from=php: 되돌아온 길이라 자동 통과를 막는다.
+if (!$is_logged_in && sb_nest_login_on()) {
+    $nest_next = ($return_url === 'dashboard.php') ? '/admin-next/' : '/hairwang/gangnamunni/' . ltrim($return_url, '/');
+    header('Location: /admin-next/login?from=php&next=' . rawurlencode($nest_next));
     exit;
 }
 
