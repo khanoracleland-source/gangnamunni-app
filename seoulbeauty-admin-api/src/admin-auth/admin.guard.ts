@@ -728,3 +728,15 @@ export class AlertsEnabledGuard implements CanActivate {
     return true;
   }
 }
+
+/** The admin's starred sidebar pages. Only the exact value "1" turns it on. */
+export const menuFavoritesEnabled = (): boolean => process.env.ADMIN_MENU_FAVORITES_ENABLED === '1';
+
+/** With ADMIN_MENU_FAVORITES_ENABLED off the star routes answer 404 as if they did not exist. */
+@Injectable()
+export class MenuFavoritesEnabledGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!adminPanelEnabled() || !menuFavoritesEnabled()) throw new NotFoundException({ error: 'not_found' });
+    return true;
+  }
+}

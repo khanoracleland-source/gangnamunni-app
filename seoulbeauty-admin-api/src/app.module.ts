@@ -21,6 +21,7 @@ import { CategoryBoardModule } from './category-board/category-board.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { MembersModule } from './members/members.module';
 import { AlertsModule } from './alerts/alerts.module';
+import { MenuFavoritesModule } from './menu-favorites/menu-favorites.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { HealthController } from './health/health.controller';
 
@@ -49,6 +50,7 @@ import { HealthController } from './health/health.controller';
     MembersModule,
     NotificationsModule,
     AlertsModule,
+    MenuFavoritesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
