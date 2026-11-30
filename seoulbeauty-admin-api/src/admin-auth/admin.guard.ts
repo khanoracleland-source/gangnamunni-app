@@ -740,3 +740,26 @@ export class MenuFavoritesEnabledGuard implements CanActivate {
     return true;
   }
 }
+
+/** Points page (/v1/points*, super admin only). Independent of the other switches; only the exact value "1" turns it on. */
+export const pointsEnabled = (): boolean => process.env.ADMIN_POINTS_ENABLED === '1';
+/** Saving the point settings and granting or taking points by hand. Needs the points page on as well; only the exact value "1" turns it on. */
+export const pointsWriteEnabled = (): boolean => pointsEnabled() && process.env.ADMIN_POINTS_WRITE === '1';
+
+/** With ADMIN_POINTS_ENABLED off the points routes answer 404 as if they did not exist; PHP is not asked. */
+@Injectable()
+export class PointsEnabledGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!adminPanelEnabled() || !pointsEnabled()) throw new NotFoundException({ error: 'not_found' });
+    return true;
+  }
+}
+
+/** With the write switch off the writing points routes answer 404 as if they did not exist; nothing else is looked at. */
+@Injectable()
+export class PointsWriteEnabledGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!adminPanelEnabled() || !pointsWriteEnabled()) throw new NotFoundException({ error: 'not_found' });
+    return true;
+  }
+}

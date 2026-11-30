@@ -11,6 +11,8 @@ export interface RwConnection {
   commit(): Promise<void>;
   rollback(): Promise<void>;
   release(): void;
+  /** Drops the connection instead of returning it to the pool (used when a session lock could not be released). */
+  destroy?(): void;
 }
 /** Writing pool (sb_admin_rw). */
 export interface RwDb {

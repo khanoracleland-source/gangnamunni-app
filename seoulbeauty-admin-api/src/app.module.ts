@@ -16,6 +16,7 @@ import { TreatmentUnitsModule } from './treatment-units/treatment-units.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { ConsultationsModule } from './consultations/consultations.module';
 import { PaymentsModule } from './payments/payments.module';
+import { PointsModule } from './points/points.module';
 import { BannersModule } from './banners/banners.module';
 import { CategoryBoardModule } from './category-board/category-board.module';
 import { ModerationModule } from './moderation/moderation.module';
@@ -44,6 +45,7 @@ import { HealthController } from './health/health.controller';
     BookingsModule,
     ConsultationsModule,
     PaymentsModule,
+    PointsModule,
     ModerationModule,
     BannersModule,
     CategoryBoardModule,
