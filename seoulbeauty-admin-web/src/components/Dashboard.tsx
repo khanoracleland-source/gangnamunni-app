@@ -272,6 +272,7 @@ function SummaryView({ summary, period, features, onHelp }: { summary: Dashboard
     bookPaid: link(features?.payments, `/payments?${paidRange}`),
     bookRefund: link(features?.payments, `/payments?${paidRange}`),
     consult: link(features?.consultations, `/consultations?${win}`),
+    general: link(features?.members, "/members"),
     doctors: link(features?.doctors, "/doctors"),
     treatments: link(features?.treatments, "/treatments"),
   };
@@ -295,7 +296,7 @@ function SummaryView({ summary, period, features, onHelp }: { summary: Dashboard
             split={{ general: formatNumber(general), admins: formatNumber(members.admins) }}
             onHelp={onHelp}
           />
-          <Metric id="general" value={formatNumber(general)} unit="person" note={t("m.general.note")} onHelp={onHelp} />
+          <Metric id="general" href={hrefs.general} value={formatNumber(general)} unit="person" note={t("m.general.note")} onHelp={onHelp} />
           <Metric id="withdrawn" value={formatNumber(members.withdrawn)} unit="person" note={t("m.withdrawn.note")} onHelp={onHelp} />
           <Metric id="today" value={formatNumber(members.today)} unit="person" note={t("m.today.note")} onHelp={onHelp} />
           <Metric id="signup" value={formatNumber(signups)} unit="person" note={t("m.signup.note", { days })} onHelp={onHelp} />
