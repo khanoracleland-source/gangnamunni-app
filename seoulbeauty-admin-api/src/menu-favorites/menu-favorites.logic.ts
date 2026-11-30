@@ -27,3 +27,32 @@ export function visibleKeys(stored: readonly string[], initialized: boolean): st
   if (initialized) return [...stored];
   return [...DEFAULT_KEYS, ...stored.filter((k) => !DEFAULT_KEYS.includes(k))];
 }
+
+/** Marks the admin as "been through the stars". An insert that changes a row (1) means this was the first time. */
+export const initStateQuery = (adminId: number): Query => ({
+  sql: 'INSERT IGNORE INTO gangnamunni_admin_menu_favorite_state (admin_id, initialized) VALUES (?, 1)',
+  values: [adminId],
+});
+
+/** Stores one of the defaults (sort 10, 20, 30 as the old admin does); a key that is already there is left alone. */
+export const insertDefaultQuery = (adminId: number, key: string, sort: number): Query => ({
+  sql: 'INSERT IGNORE INTO gangnamunni_admin_menu_favorites (admin_id, menu_key, sort_order) VALUES (?, ?, ?)',
+  values: [adminId, key, sort],
+});
+
+/** Removes the star; one changed row (1) means it was starred. */
+export const removeQuery = (adminId: number, key: string): Query => ({
+  sql: 'DELETE FROM gangnamunni_admin_menu_favorites WHERE admin_id = ? AND menu_key = ?',
+  values: [adminId, key],
+});
+
+/** How many stars the admin has and the sort value for the next one (the old admin steps by 10). */
+export const statsQuery = (adminId: number): Query => ({
+  sql: 'SELECT COUNT(*) AS n, COALESCE(MAX(sort_order), 0) + 10 AS next_sort FROM gangnamunni_admin_menu_favorites WHERE admin_id = ?',
+  values: [adminId],
+});
+
+export const addQuery = (adminId: number, key: string, sort: number): Query => ({
+  sql: 'INSERT INTO gangnamunni_admin_menu_favorites (admin_id, menu_key, sort_order) VALUES (?, ?, ?)',
+  values: [adminId, key, sort],
+});
