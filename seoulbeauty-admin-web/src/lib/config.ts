@@ -7,6 +7,9 @@ export const PHP_BASE_URL = "/hairwang/gangnamunni/";
 /** PHP admin dashboard: it shows the login form when nobody is signed in. */
 export const PHP_ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_PHP_LOGIN_URL || "/hairwang/gangnamunni/dashboard.php";
 
+/** The old panel on purpose: the PHP dashboard sends everyone else to this panel, and `legacy` switches that off. */
+export const PHP_LEGACY_URL = `${PHP_ADMIN_URL}${PHP_ADMIN_URL.includes("?") ? "&" : "?"}legacy=1`;
+
 /** The PHP dashboard ends the admin session when it is opened with ?logout=1. */
 export const PHP_LOGOUT_URL = `${PHP_ADMIN_URL}${PHP_ADMIN_URL.includes("?") ? "&" : "?"}logout=1`;
 

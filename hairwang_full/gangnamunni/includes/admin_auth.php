@@ -497,6 +497,16 @@ function admin_login_destination($return_url) {
     return $return_url;
 }
 
+/**
+ * Where an admin who opens the dashboard goes: the new panel, unless the old one was asked for on purpose (?legacy=1) or the account is a
+ * hospital account (those keep their own landing pages). Any other destination is returned as it is.
+ */
+function admin_next_destination($destination) {
+    if (isset($_GET['legacy']) || is_hospital_role()) return $destination;
+    $page = basename(parse_url($destination, PHP_URL_PATH) ?: 'dashboard.php');
+    return $page === 'dashboard.php' ? '/admin-next' : $destination;
+}
+
 function hospital_admin_landing_page() {
     require_once __DIR__ . '/admin_menu_navigation.php';
     $menus = admin_sidebar_menus();

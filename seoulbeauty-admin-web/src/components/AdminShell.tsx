@@ -8,7 +8,7 @@ import Icon from "./Icon";
 import LangSelect from "./LangSelect";
 import { fetchArchiveList, type Admin, type Features } from "@/lib/api";
 import { ARCHIVE_DUE_EVENT } from "@/lib/archive";
-import { BASE_PATH, PHP_ADMIN_URL, PHP_LOGOUT_URL } from "@/lib/config";
+import { BASE_PATH, PHP_LEGACY_URL, PHP_LOGOUT_URL } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/locale";
 import { buildMenu, FAVORITES_GROUP_KEY, withFavorites, homeRoute, isActiveRoute, type MenuItem } from "@/lib/menu";
@@ -237,7 +237,7 @@ export default function AdminShell({ admin, features = null, title, description,
           {admin ? <span className="who" title={displayName ? `${t("top.signedIn")}: ${displayName}` : t("top.signedIn")}>{roleLabel}</span> : null}
           <AlertBell enabled={admin !== null && features?.alerts === true} />
           <LangSelect />
-          <a className="ibtn top-legacy" href={PHP_ADMIN_URL} title={t("top.legacyTitle")} aria-label={t("top.legacyTitle")}>
+          <a className="ibtn top-legacy" href={PHP_LEGACY_URL} title={t("top.legacyTitle")} aria-label={t("top.legacyTitle")}>
             <Icon name="external" />
             <span>{t("top.legacy")}</span>
           </a>
@@ -263,7 +263,7 @@ export default function AdminShell({ admin, features = null, title, description,
               {displayName ? <span>{roleLabel}</span> : null}
             </p>
           ) : null}
-          <a className={scope === "own" || !admin ? "legacy-link legacy-link--always" : "legacy-link"} href={PHP_ADMIN_URL}>
+          <a className={scope === "own" || !admin ? "legacy-link legacy-link--always" : "legacy-link"} href={PHP_LEGACY_URL}>
             <Icon name="external" />
             <span>{t("state.legacy")}</span>
           </a>

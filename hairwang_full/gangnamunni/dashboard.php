@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     $username = $_POST['username'] ?? '';
     $password = $_POST['password'] ?? '';
     if (admin_login($username, $password, $connect)) {
-        header('Location: ' . admin_login_destination($return_url));
+        header('Location: ' . admin_next_destination(admin_login_destination($return_url)));
         exit;
     } else {
         $login_error = '로그인 정보가 올바르지 않습니다.';
@@ -54,6 +54,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !check_admin_login()) {
 
 // 로그인 체크
 $is_logged_in = check_admin_login();
+if ($is_logged_in && $_SERVER['REQUEST_METHOD'] === 'GET' && $return_url === 'dashboard.php') {
+    $to_next = admin_next_destination('dashboard.php');
+    if ($to_next !== 'dashboard.php') {
+        header('Location: ' . $to_next);
+        exit;
+    }
+}
 if ($is_logged_in && $return_url !== 'dashboard.php' && (!empty($_GET['return']) || $sso_logged_in)) {
     header('Location: ' . admin_login_destination($return_url));
     exit;
