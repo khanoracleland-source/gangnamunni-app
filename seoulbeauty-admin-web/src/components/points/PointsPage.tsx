@@ -5,6 +5,7 @@ import AdminShell from "../AdminShell";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { showUnitToast } from "../treatment-units/UnitToast";
 import GrantDialog, { type GrantResult } from "./GrantDialog";
+import SettingsPanel from "./SettingsPanel";
 import { GrantsPanel, LedgerPanel, TopPanel } from "./PointsLists";
 import { fetchMe, type Me } from "@/lib/api";
 import { PHP_ADMIN_URL } from "@/lib/config";
@@ -13,15 +14,16 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
 type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
-type Tab = "ledger" | "grants" | "top";
+type Tab = "ledger" | "grants" | "top" | "settings";
 const TABS: { id: Tab; label: MessageKey }[] = [
   { id: "ledger", label: "pt.tab.ledger" },
   { id: "grants", label: "pt.tab.grants" },
   { id: "top", label: "pt.tab.top" },
+  { id: "settings", label: "pt.tab.settings" },
 ];
 const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
 
-/** Points: settings-free part of the page for now: the ledger, the journal of manual changes, the balance ranking and the grant dialog. Super admin only. */
+/** Points: the ledger, the journal of manual changes, the balance ranking, the settings and the grant dialog. Super admin only. */
 export default function PointsPage() {
   const t = useT();
   const [phase, setPhase] = useState<Phase>("loading");
@@ -81,13 +83,13 @@ export default function PointsPage() {
 
   return (
     <AdminShell admin={me?.admin ?? null} features={me?.features ?? null} title={t("pt.title")} description={t("pt.subtitle")} actions={actions} screen={screen}>
-      {phase === "ready" && me ? <Board tab={tab} onTab={setTab} tick={tick} /> : null}
+      {phase === "ready" && me ? <Board tab={tab} onTab={setTab} tick={tick} canWrite={me.features.pointsWrite} /> : null}
       {dialog ? <GrantDialog onClose={() => setDialog(false)} onDone={done} /> : null}
     </AdminShell>
   );
 }
 
-function Board({ tab, onTab, tick }: { tab: Tab; onTab: (t: Tab) => void; tick: number }) {
+function Board({ tab, onTab, tick, canWrite }: { tab: Tab; onTab: (t: Tab) => void; tick: number; canWrite: boolean }) {
   const t = useT();
   const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
@@ -123,7 +125,7 @@ function Board({ tab, onTab, tick }: { tab: Tab; onTab: (t: Tab) => void; tick: 
         ))}
       </div>
       <div className="pt-panel" role="tabpanel" id={`pt-panel-${tab}`} aria-labelledby={`pt-tab-${tab}`} key={`${tab}:${tick}`}>
-        {tab === "ledger" ? <LedgerPanel /> : tab === "grants" ? <GrantsPanel /> : <TopPanel />}
+        {tab === "ledger" ? <LedgerPanel /> : tab === "grants" ? <GrantsPanel /> : tab === "settings" ? <SettingsPanel canWrite={canWrite} /> : <TopPanel />}
       </div>
     </div>
   );

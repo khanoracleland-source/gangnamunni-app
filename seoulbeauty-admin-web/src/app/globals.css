@@ -4867,3 +4867,24 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
   .pt-dialog .pt-foot .btn { width: 100%; min-height: 44px; }
 }
 @media (max-width: 639px) { .pt-fld-row { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+/* ---- points page: settings cards ---- */
+.pt-settings { display: grid; gap: 16px; max-width: 880px; }
+.pt-set { display: grid; gap: 16px; }
+.pt-set__head h2 { margin: 0 0 4px; font-size: 16px; }
+.pt-set__head p { margin: 0; font-size: 13px; }
+.pt-sws { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; }
+.pt-sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.pt-sw__l { display: grid; gap: 2px; min-width: 0; }
+.pt-grp { margin: 0; padding: 0; border: 0; min-width: 0; }
+.pt-grp legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }
+.pt-set .input { min-height: 44px; }
+.pt-set .input[aria-invalid="true"] { border-color: var(--down); }
+.pt-set__foot { display: flex; justify-content: flex-end; }
+@media (max-width: 639px) {
+  .pt-sws { grid-template-columns: minmax(0, 1fr); }
+  .pt-grid { grid-template-columns: minmax(0, 1fr); }
+  .pt-set .input { font-size: 16px; }
+  .pt-set__foot .btn { width: 100%; min-height: 44px; }
+}

@@ -154,3 +154,63 @@ export function grantErrorKey(res: WriteFailure): { key: MessageKey; params?: Re
   if (res.status === 503) return { key: res.error === "busy" ? "pt.w.busy" : "pt.w.unavailable" };
   return { key: "pt.w.generic" };
 }
+
+// ───────── Settings ─────────
+
+export const BASIC_SWITCHES = ["enabled", "signup_enabled", "review_enabled", "booking_enabled"] as const;
+export const BASIC_NUMBERS = ["signup_point", "review_default_point", "expire_days"] as const;
+export const V2_SWITCHES = ["v2_policy_enabled", "v2_expire_job_enabled", "v2_point_use_enabled", "v2_progress_enabled", "v2_first_review_enabled"] as const;
+/** The v2 numbers in the groups the form shows them in. */
+export const V2_GROUPS = [
+  { id: "review", keys: ["v2_expire_days", "v2_monthly_cap", "v2_review_photo_point", "v2_review_receipt_point", "v2_review_first_point", "v2_first_yearly_cap"] },
+  { id: "progress", keys: ["v2_progress_procedure_point", "v2_progress_surgery_point", "v2_progress_procedure_entries", "v2_progress_surgery_entries", "v2_progress_resubmit_days"] },
+  { id: "pay", keys: ["v2_pay_tier1_under", "v2_pay_tier1_point", "v2_pay_tier2_under", "v2_pay_tier2_point", "v2_pay_tier3_point", "v2_point_use_min_pay", "v2_hold_ttl_minutes"] },
+] as const;
+export const V2_NUMBERS: string[] = V2_GROUPS.flatMap((g) => [...g.keys]);
+/** Switches the server keeps off until the point lots are rebuilt. */
+export const LOTS_SWITCHES = ["v2_expire_job_enabled", "v2_point_use_enabled"];
+export const HOLIDAYS_MAX = 100;
+const SETTING_MAX = 100_000_000;
+
+export type PointSettings = {
+  v2Schema: boolean;
+  lotsReady: boolean;
+  basic: Record<string, number | boolean>;
+  v2: Record<string, number | boolean | string>;
+};
+
+function settingsOf(raw: unknown): PointSettings {
+  const o = obj(raw);
+  return { v2Schema: o.v2Schema === true, lotsReady: o.lotsReady === true, basic: obj(o.basic) as PointSettings["basic"], v2: obj(o.v2) as PointSettings["v2"] };
+}
+
+export async function fetchPointsSettings(signal?: AbortSignal): Promise<ApiResult<PointSettings>> {
+  const res = await getJson("/v1/points/settings", signal);
+  return res.ok ? { ok: true, data: settingsOf(res.data) } : res;
+}
+
+export async function savePointsSettings(scope: "basic" | "v2", body: Record<string, unknown>): Promise<WriteResult<PointSettings>> {
+  const res = await sendJson("POST", scope === "basic" ? "/v1/points/settings" : "/v1/points/settings/v2", body);
+  return res.ok ? { ok: true, data: settingsOf(res.data) } : res;
+}
+
+/** A whole number from 0 to 100,000,000 typed as digits. */
+export const wholeValid = (s: string): boolean => /^\d{1,9}$/.test(s.trim()) && Number(s.trim()) <= SETTING_MAX;
+/** 0 to 100 with at most one decimal. */
+export const percentValid = (s: string): boolean => /^\d{1,3}(\.\d)?$/.test(s.trim()) && Number(s.trim()) <= 100;
+export const holidaysValid = (s: string): boolean => {
+  if (s.length > HOLIDAYS_MAX) return false;
+  return s.split(",").map((d) => d.trim()).filter((d) => d !== "").every((d) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const t = new Date(`${d}T00:00:00Z`);
+    return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+  });
+};
+
+export function settingsErrorKey(res: WriteFailure): MessageKey {
+  if (res.status === 409 && res.error === "v2_not_ready") return "pt.set.err.notReady";
+  if (res.status === 400) return "pt.set.err.invalid";
+  if (res.status === 503) return "pt.set.err.busy";
+  if (res.status === 403 || res.status === 404) return "pt.set.err.off";
+  return "pt.set.err.generic";
+}
