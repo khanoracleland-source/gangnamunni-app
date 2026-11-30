@@ -12,7 +12,7 @@ import { useT } from "@/lib/locale";
 import { PASSWORD_RE, writeErrorKey } from "@/lib/members";
 
 /** A modal dialog; Escape and the backdrop close it unless a request is running. */
-function Modal({ title, titleId, busy, onClose, children }: { title: string; titleId: string; busy: boolean; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, titleId, busy, onClose, className, children }: { title: string; titleId: string; busy: boolean; onClose: () => void; className?: string; children: ReactNode }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -29,7 +29,7 @@ function Modal({ title, titleId, busy, onClose, children }: { title: string; tit
   return createPortal(
     <dialog
       ref={ref}
-      className="dialog"
+      className={className ? `dialog ${className}` : "dialog"}
       aria-labelledby={titleId}
       onCancel={(e) => { if (busy) e.preventDefault(); }}
       onClose={() => { if (!busy) onClose(); }}

@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
-import { fetchPointsLedger, fetchPointsTop, memberLabel, signedAmount, typeKey, type PointEntry, type PointsPage, type TopEntry } from "@/lib/points";
+import { fetchPointsGrants, fetchPointsLedger, fetchPointsTop, memberLabel, signedAmount, typeKey, type GrantEntry, type PointEntry, type PointsPage, type TopEntry } from "@/lib/points";
 import { type ApiResult } from "@/lib/api";
 import { pageButtons } from "@/lib/bookings";
 import { PHP_ADMIN_URL } from "@/lib/config";
@@ -12,10 +12,10 @@ import { useT } from "@/lib/locale";
 import { minuteOf } from "@/lib/members";
 
 /** Loads one answer and keeps the last one on screen while the next page is on its way. */
-function useLoad<T>(load: (page: number, signal: AbortSignal) => Promise<ApiResult<T>>) {
+function useLoad<T>(load: (page: number, signal: AbortSignal) => Promise<ApiResult<T>>, extra = "") {
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
-  const key = `${page}:${retry}`;
+  const key = `${page}:${retry}:${extra}`;
   const [got, setGot] = useState<{ key: string; res: ApiResult<T> } | null>(null);
   useEffect(() => {
     const c = new AbortController();
@@ -40,12 +40,13 @@ function Skeleton({ rows }: { rows: number }) {
   );
 }
 
-function Empty({ title, body }: { title: string; body: string }) {
+function Empty({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
     <div className="pt-none">
       <Icon name="coin" size={28} />
       <h2>{title}</h2>
       <p>{body}</p>
+      {children}
     </div>
   );
 }
@@ -185,6 +186,93 @@ export function TopPanel() {
           ))}
         </ul>
       </div>
+    </Frame>
+  );
+}
+
+/** Who changed whose points, by how much and why: a table from 900px, cards below. A member (login id or number) narrows it. */
+export function GrantsPanel() {
+  const t = useT();
+  const [member, setMember] = useState("");
+  const [input, setInput] = useState("");
+  const s = useLoad<PointsPage<GrantEntry>>((page, signal) => fetchPointsGrants(page, member, signal), member);
+  const d = s.data;
+  const apply = (v: string) => { setMember(v); s.setPage(1); };
+  const search = (
+    <form className="pt-search" role="search" onSubmit={(e) => { e.preventDefault(); apply(input.trim().slice(0, 64)); }}>
+      <label className="pt-search__q">
+        <span className="sr-only">{t("pt.grants.search")}</span>
+        <Icon name="search" size={16} />
+        <input className="input" type="search" maxLength={64} placeholder={t("pt.grants.searchPh")} aria-label={t("pt.grants.search")} value={input} onChange={(e) => setInput(e.target.value)} />
+      </label>
+      <button type="submit" className="btn btn--primary pt-go">{t("pt.grants.go")}</button>
+      {member !== "" ? <button type="button" className="btn btn--ghost pt-go" onClick={() => { setInput(""); apply(""); }}>{t("pt.grants.reset")}</button> : null}
+    </form>
+  );
+  let body: ReactNode;
+  if (!d) body = s.failed ? null : <Skeleton rows={6} />;
+  else if (d.items.length === 0) {
+    body = member === "" ? (
+      <Empty title={t("pt.grants.empty.title")} body={t("pt.grants.empty.body")} />
+    ) : (
+      <Empty title={t("pt.grants.none.title")} body={t("pt.grants.none.body")}><button type="button" className="btn btn--ghost pt-go" onClick={() => { setInput(""); apply(""); }}>{t("pt.grants.reset")}</button></Empty>
+    );
+  } else {
+    const dirKey = (e: GrantEntry) => (e.direction === "add" ? "pt.dir.add" : "pt.dir.sub") as "pt.dir.add" | "pt.dir.sub";
+    const dir = (e: GrantEntry): "in" | "out" => (e.direction === "add" ? "in" : "out");
+    body = (
+      <div className={s.loading ? "pt-list is-busy" : "pt-list"}>
+        <div className="pt-tablewrap">
+          <table className="pt-table pt-table--grants" aria-label={t("pt.grants.list")}>
+            <colgroup><col className="c-date" /><col className="c-admin" /><col className="c-member" /><col className="c-type" /><col className="c-amount" /><col className="c-change" /><col className="c-reason" /></colgroup>
+            <thead>
+              <tr>
+                <th scope="col">{t("pt.col.date")}</th><th scope="col">{t("pt.col.admin")}</th><th scope="col">{t("pt.col.member")}</th><th scope="col">{t("pt.col.type")}</th>
+                <th scope="col" className="is-num">{t("pt.col.amount")}</th><th scope="col" className="is-num">{t("pt.col.change")}</th><th scope="col">{t("pt.col.reason")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.items.map((e) => (
+                <tr key={e.id}>
+                  <td className="pt-nw">{minuteOf(e.createdAt)}</td>
+                  <td className="pt-ell" title={e.adminUsername}>{e.adminUsername || `#${e.adminId}`}</td>
+                  <td className="pt-ell" title={`${memberLabel(e.memberId, e.memberNo)} (#${e.memberNo})`}>{memberLabel(e.memberId, e.memberNo)} <span className="muted">#{e.memberNo}</span></td>
+                  <td><span className={dir(e) === "in" ? "pt-badge is-in" : "pt-badge is-out"}>{t(dirKey(e))}</span></td>
+                  <td className={dir(e) === "in" ? "is-num pt-amt is-in" : "is-num pt-amt is-out"}>{signedAmount({ direction: dir(e), amount: e.amount })}</td>
+                  <td className="is-num pt-nw">{t("pt.grants.change", { from: formatNumber(e.balanceBefore), to: formatNumber(e.balanceAfter) })}</td>
+                  <td className="pt-reason">{e.reason || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ul className="pt-cards" aria-label={t("pt.grants.list")}>
+          {d.items.map((e, i) => (
+            <li key={e.id} style={{ "--i": i } as CSSProperties}>
+              <article className="pt-card">
+                <div className="pt-card__top">
+                  <b className="pt-ell">{memberLabel(e.memberId, e.memberNo)} <span className="muted">#{e.memberNo}</span></b>
+                  <span className={dir(e) === "in" ? "pt-amt is-in" : "pt-amt is-out"}>{signedAmount({ direction: dir(e), amount: e.amount })}</span>
+                </div>
+                <span className={dir(e) === "in" ? "pt-badge is-in" : "pt-badge is-out"}>{t(dirKey(e))}</span>
+                {e.reason ? <p className="pt-card__reason">{e.reason}</p> : null}
+                <p className="pt-card__meta">
+                  <span>{t("pt.grants.change", { from: formatNumber(e.balanceBefore), to: formatNumber(e.balanceAfter) })}</span>
+                  <span>{e.adminUsername || `#${e.adminId}`}</span>
+                  <span>{minuteOf(e.createdAt)}</span>
+                </p>
+              </article>
+            </li>
+          ))}
+        </ul>
+        <Pager data={d} onPage={s.setPage} />
+      </div>
+    );
+  }
+  return (
+    <Frame failed={s.failed} retry={s.retry}>
+      {search}
+      {body}
     </Frame>
   );
 }

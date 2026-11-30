@@ -1,5 +1,5 @@
 // Points page: the shapes of the answers, the readers (all through getJson) and the pure rules of the lists. No DOM.
-import { getJson, type ApiResult } from "./api";
+import { getJson, sendJson, type ApiResult, type WriteFailure, type WriteResult } from "./api";
 import { formatNumber } from "./format";
 import type { MessageKey } from "./i18n";
 
@@ -57,4 +57,100 @@ export async function fetchPointsTop(signal?: AbortSignal): Promise<ApiResult<To
   const res = await getJson("/v1/points/top", signal);
   if (!res.ok) return res;
   return { ok: true, data: list(obj(res.data).items).map((v) => { const r = obj(v); return { memberNo: num(r.memberNo), memberId: str(r.memberId), balance: num(r.balance), txCount: num(r.txCount) }; }) };
+}
+
+// ---- manual adjustments (who changed whose points, and why) -------------------------------------------------------
+
+export type GrantEntry = {
+  id: number;
+  adminId: number;
+  adminUsername: string;
+  memberNo: number;
+  memberId: string;
+  direction: "add" | "sub";
+  amount: number;
+  reason: string;
+  balanceBefore: number;
+  balanceAfter: number;
+  createdAt: string;
+};
+
+/** One page of the journal of manual changes, newest first; `member` (a login id or a member number) narrows it to one member. */
+export async function fetchPointsGrants(page: number, member: string, signal?: AbortSignal): Promise<ApiResult<PointsPage<GrantEntry>>> {
+  const filter = member.trim() === "" ? "" : `&member=${encodeURIComponent(member.trim())}`;
+  const res = await getJson(`/v1/points/grants?page=${page}${filter}`, signal);
+  if (!res.ok) return res;
+  const d = obj(res.data);
+  const perPage = Math.max(1, num(d.perPage));
+  const total = num(d.total);
+  const items = list(d.items).map((v): GrantEntry => {
+    const r = obj(v);
+    return {
+      id: num(r.id), adminId: num(r.adminId), adminUsername: str(r.adminUsername), memberNo: num(r.memberNo), memberId: str(r.memberId),
+      direction: r.direction === "sub" ? "sub" : "add", amount: num(r.amount), reason: str(r.reason), balanceBefore: num(r.balanceBefore), balanceAfter: num(r.balanceAfter), createdAt: str(r.createdAt),
+    };
+  });
+  return { ok: true, data: { items, total, page: Math.max(1, num(d.page)), perPage, totalPages: Math.max(1, Math.ceil(total / perPage)) } };
+}
+
+export const REASON_MIN = 2;
+export const REASON_MAX = 200;
+export const AMOUNT_MAX = 10_000_000;
+export const MEMBER_MAX = 30;
+
+export type GrantInput = { member: string; direction: "add" | "sub"; amount: number; reason: string };
+export type GrantDone = { balance: number; pointId: number };
+
+/** Adds points to or takes points from one member. The reason is required; the server journals who did it. */
+export async function grantPoints(input: GrantInput): Promise<WriteResult<GrantDone>> {
+  const res = await sendJson("POST", "/v1/points/grant", input);
+  if (!res.ok) return res;
+  return { ok: true, data: { balance: num(res.data.balance), pointId: num(res.data.pointId) } };
+}
+
+/** Length in characters (one Hangul syllable or emoji counts once), the way the server counts it. */
+export const reasonLength = (v: string): number => [...v.trim()].length;
+/** A line break would be refused by the server; it is turned into a space. */
+export const normalizeReason = (v: string): string => v.replace(/\s*[\r\n]+\s*/g, " ").trim();
+
+/** The amount as typed (digits, commas allowed) -> a whole number from 1 to AMOUNT_MAX, else null. */
+export function parseAmount(v: string): number | null {
+  const s = v.trim().replace(/,/g, "");
+  if (!/^\d{1,8}$/.test(s)) return null;
+  const n = Number(s);
+  return n >= 1 && n <= AMOUNT_MAX ? n : null;
+}
+
+/** What is wrong with the form, as a text key; null when it can be sent. */
+export function grantFormError(f: { member: string; amount: string; reason: string }): MessageKey | null {
+  const member = f.member.trim();
+  if (member === "") return "pt.err.member";
+  if ([...member].length > MEMBER_MAX) return "pt.err.member.bad";
+  if (parseAmount(f.amount) === null) return "pt.err.amount";
+  const n = reasonLength(normalizeReason(f.reason));
+  if (n === 0) return "pt.err.reason.required";
+  if (n < REASON_MIN) return "pt.err.reason.short";
+  if (n > REASON_MAX) return "pt.err.reason.long";
+  return null;
+}
+
+/** The text for a refused grant. */
+export function grantErrorKey(res: WriteFailure): { key: MessageKey; params?: Record<string, string | number> } {
+  if (res.status === 0) return { key: "pt.w.network" };
+  if (res.status === 401 || res.status === 403) return { key: "pt.w.forbidden" };
+  if (res.status === 404) return { key: "pt.w.off" };
+  if (res.status === 422) return { key: "pt.w.member_not_found" };
+  if (res.status === 409) {
+    if (res.error === "insufficient") return { key: "pt.w.insufficient", params: { balance: formatNumber(res.balance ?? 0) } };
+    if (res.error === "balance_too_large") return { key: "pt.w.too_large" };
+    return { key: "pt.w.generic" };
+  }
+  if (res.status === 400) {
+    if (res.fields.reason === "required") return { key: "pt.err.reason.required" };
+    if (res.fields.reason) return { key: "pt.err.reason.bad" };
+    if (res.fields.amount) return { key: "pt.err.amount" };
+    if (res.fields.member) return { key: "pt.err.member.bad" };
+  }
+  if (res.status === 503) return { key: res.error === "busy" ? "pt.w.busy" : "pt.w.unavailable" };
+  return { key: "pt.w.generic" };
 }

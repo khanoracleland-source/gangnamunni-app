@@ -513,6 +513,8 @@ export type WriteFailure = {
   hospitalCount?: number;
   /** Admin accounts: on a 429, how long the check stays locked. */
   retryAfterSeconds?: number;
+  /** Points: on a 409 "insufficient", the balance the member holds. */
+  balance?: number;
 };
 export type WriteResult<T> = { ok: true; data: T } | WriteFailure;
 
@@ -546,6 +548,7 @@ export async function sendJson(method: "PATCH" | "POST" | "PUT" | "DELETE", path
         ...(typeof d.field === "string" ? { field: d.field } : {}),
         ...(typeof d.reason === "string" ? { reason: d.reason } : {}),
         ...(typeof d.retryAfterSeconds === "number" ? { retryAfterSeconds: d.retryAfterSeconds } : {}),
+        ...(typeof d.balance === "number" ? { balance: d.balance } : {}),
         ...(typeof d.hospitalCount === "number" ? { hospitalCount: d.hospitalCount } : typeof d.count === "number" ? { hospitalCount: d.count } : {}),
         blockers: blockers(d.blockers),
         deletableAfter: str(d.deletableAfter),
