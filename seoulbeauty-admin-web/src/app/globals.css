@@ -4888,3 +4888,5 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
   .pt-set .input { font-size: 16px; }
   .pt-set__foot .btn { width: 100%; min-height: 44px; }
 }
+.pt-sec { display: grid; gap: 16px; }
+.pt-sec--v2 { padding-top: 24px; border-top: 1px solid var(--line); }
