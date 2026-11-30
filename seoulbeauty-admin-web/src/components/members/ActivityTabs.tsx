@@ -7,7 +7,7 @@ import {
   fetchMemberBlocks, fetchMemberBookings, fetchMemberConsultations, fetchMemberHistory, fetchMemberPoints,
   type ApiResult, type MemberBlock, type MemberBooking, type MemberConsultation, type MemberHistoryEntry, type MemberPage, type MemberPointEntry, type MemberPoints,
 } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -24,7 +24,7 @@ function usePaged<T>(no: number, load: (no: number, page: number, signal: AbortS
     const c = new AbortController();
     void load(no, page, c.signal).then((res) => {
       if (c.signal.aborted) return;
-      if (!res.ok && res.status === 401) window.location.assign(PHP_ADMIN_URL);
+      if (!res.ok && res.status === 401) window.location.assign(loginUrl());
       setGot({ key, res });
     });
     return () => c.abort();

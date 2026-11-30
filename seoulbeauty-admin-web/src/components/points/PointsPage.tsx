@@ -8,7 +8,7 @@ import GrantDialog, { type GrantResult } from "./GrantDialog";
 import SettingsPanel from "./SettingsPanel";
 import { GrantsPanel, LedgerPanel, TopPanel } from "./PointsLists";
 import { fetchMe, type Me } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -21,7 +21,7 @@ const TABS: { id: Tab; label: MessageKey }[] = [
   { id: "top", label: "pt.tab.top" },
   { id: "settings", label: "pt.tab.settings" },
 ];
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** Points: the ledger, the journal of manual changes, the balance ranking, the settings and the grant dialog. Super admin only. */
 export default function PointsPage() {

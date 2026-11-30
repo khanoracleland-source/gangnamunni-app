@@ -5,13 +5,13 @@ import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import { LedgerRow } from "./NtParts";
 import type { ApiResult } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/locale";
 import { minuteOf } from "@/lib/members";
 import { fetchAutomatic, type AutomaticInfo } from "@/lib/notificationsApi";
 
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** What the server sends by itself: today the visit reminder. Read only. */
 export default function AutoTab() {

@@ -9,14 +9,14 @@ import MemberSheet from "./MemberSheet";
 import StatusPill from "./StatusPill";
 import { fetchMe, fetchMemberSummary, fetchMembers, type ApiResult, type MemberFilter, type MemberList, type MembersQuery, type MemberSort, type MemberSummary, type Me } from "@/lib/api";
 import { pageButtons } from "@/lib/bookings";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 import { DEFAULT_QUERY, PER_PAGE_CHOICES, STATUS_FILTERS, dayOf, minuteOf, queryKey } from "@/lib/members";
 
 type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** App members: counters, search and filters, the list (table or cards) and the detail sheet. Super admin only. */
 export default function MembersPage() {

@@ -9,7 +9,7 @@ import LinkPicker, { type PickedLink } from "./LinkPicker";
 import { LedgerRow, PushCard } from "./NtParts";
 import { ConfirmSendDialog, ScheduleDialog } from "./SendDialogs";
 import type { Me } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/locale";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@/lib/notifications";
 import { previewNotification, sendNotification, type Audience, type NotificationOptions, type Preview, type SendInput } from "@/lib/notificationsApi";
 
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 type Got = { key: string; res: { ok: true; data: Preview } | { ok: false; status: number; error: string } };
 
 /** The "send" tab: who gets it, what it says, where it leads, what the server will do (preview) and the buttons that send or plan it. */

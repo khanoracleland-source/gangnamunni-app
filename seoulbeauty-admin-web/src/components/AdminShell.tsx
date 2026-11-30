@@ -8,7 +8,8 @@ import Icon from "./Icon";
 import LangSelect from "./LangSelect";
 import { fetchArchiveList, type Admin, type Features } from "@/lib/api";
 import { ARCHIVE_DUE_EVENT } from "@/lib/archive";
-import { BASE_PATH, PHP_LEGACY_URL, PHP_LOGOUT_URL } from "@/lib/config";
+import { signOutAndLeave } from "@/lib/auth";
+import { BASE_PATH, NEST_LOGIN_ON, PHP_LEGACY_URL, PHP_LOGOUT_URL } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/locale";
 import { buildMenu, FAVORITES_GROUP_KEY, withFavorites, homeRoute, isActiveRoute, type MenuItem } from "@/lib/menu";
@@ -250,9 +251,15 @@ export default function AdminShell({ admin, features = null, title, description,
           >
             <Icon name={mounted && nextTheme === "light" ? "sun" : "moon"} />
           </button>
-          <a className="ibtn" href={PHP_LOGOUT_URL} aria-label={t("top.logout")} title={t("top.logout")}>
-            <Icon name="logout" />
-          </a>
+          {NEST_LOGIN_ON ? (
+            <button type="button" className="ibtn" onClick={() => { void signOutAndLeave(); }} aria-label={t("top.logout")} title={t("top.logout")}>
+              <Icon name="logout" />
+            </button>
+          ) : (
+            <a className="ibtn" href={PHP_LOGOUT_URL} aria-label={t("top.logout")} title={t("top.logout")}>
+              <Icon name="logout" />
+            </a>
+          )}
         </header>
 
         <nav id="sidebar" ref={sidebarRef} tabIndex={-1} className={drawerOpen ? "sidebar is-open" : "sidebar"} aria-label={t("menu.label")}>

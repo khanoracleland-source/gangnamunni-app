@@ -6,7 +6,7 @@ import { Notice } from "../hospitals/parts";
 import { fetchPointsGrants, fetchPointsLedger, fetchPointsTop, memberLabel, memberTitle, signedAmount, typeKey, type GrantEntry, type MemberRef, type PointEntry, type PointsPage, type TopEntry } from "@/lib/points";
 import { type ApiResult } from "@/lib/api";
 import { pageButtons } from "@/lib/bookings";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/locale";
 import { minuteOf } from "@/lib/members";
@@ -21,7 +21,7 @@ function useLoad<T>(load: (page: number, signal: AbortSignal) => Promise<ApiResu
     const c = new AbortController();
     void load(page, c.signal).then((res) => {
       if (c.signal.aborted) return;
-      if (!res.ok && res.status === 401) window.location.assign(PHP_ADMIN_URL);
+      if (!res.ok && res.status === 401) window.location.assign(loginUrl());
       setGot({ key, res });
     });
     return () => c.abort();

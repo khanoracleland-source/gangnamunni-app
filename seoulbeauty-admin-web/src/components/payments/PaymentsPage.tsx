@@ -13,13 +13,13 @@ import SimplePayments from "./PaymentsSimple";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { fetchMe, fetchPaymentBoard, fetchPaymentHospitals, fetchPayments, type ApiResult, type Me, type PaymentList } from "@/lib/api";
 import { todayIso } from "@/lib/bookings";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { percentOf } from "@/lib/format";
 import { useT } from "@/lib/locale";
 import { defaultFilters, filtersFromSearch, queryKey, rangeProblem, toQuery, won, type Filters } from "@/lib/payments";
 
 type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** Booking payments: filters and the money panel (net received = counted + held). */
 export default function PaymentsPage() {

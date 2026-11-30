@@ -8,7 +8,7 @@ import {
   type PaymentTable, type PaymentTreatmentSums,
 } from "@/lib/api";
 import { pageButtons } from "@/lib/bookings";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { monthDay, monthDayTime, won, wonOrDash } from "@/lib/payments";
 
@@ -163,7 +163,7 @@ export function GroupTable({ kind, hospitalId, from, to }: { kind: "hospitals" |
     void run.then((res) => {
       if (c.signal.aborted) return;
       if (!res.ok && res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       setGot({ key, res });

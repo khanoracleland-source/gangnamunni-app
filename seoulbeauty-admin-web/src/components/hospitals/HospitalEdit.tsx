@@ -10,7 +10,7 @@ import HospitalTreatments from "./HospitalTreatments";
 import LocationPicker from "./LocationPicker";
 import { DocumentList, GradePill, Notice, Pill } from "./parts";
 import { patchHospital, type HospitalDetail } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import {
   DAY_KEYS,
   DAY_STATUSES,
@@ -249,7 +249,7 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
     }
     if (res.status === 401) {
       leaving.current = true;
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.status === 409) {
@@ -379,7 +379,7 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
           }}
           onUnauthorized={() => {
             leaving.current = true;
-            window.location.assign(PHP_ADMIN_URL);
+            window.location.assign(loginUrl());
           }}
         />
         <div className="form">
@@ -397,7 +397,7 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
             editable={documentsEditable}
             onUnauthorized={() => {
               leaving.current = true;
-              window.location.assign(PHP_ADMIN_URL);
+              window.location.assign(loginUrl());
             }}
           />
         ) : (
@@ -415,7 +415,7 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
             }}
             onUnauthorized={() => {
               leaving.current = true;
-              window.location.assign(PHP_ADMIN_URL);
+              window.location.assign(loginUrl());
             }}
           />
         </FoldCard>
@@ -430,7 +430,7 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
             onChange={({ count }) => setDoctorTotal(count)}
             onUnauthorized={() => {
               leaving.current = true;
-              window.location.assign(PHP_ADMIN_URL);
+              window.location.assign(loginUrl());
             }}
           />
         </FoldCard>
@@ -446,7 +446,7 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
             onChange={({ count }) => setTreatmentTotal(count)}
             onUnauthorized={() => {
               leaving.current = true;
-              window.location.assign(PHP_ADMIN_URL);
+              window.location.assign(loginUrl());
             }}
           />
         </FoldCard>

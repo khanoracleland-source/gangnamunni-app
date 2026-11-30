@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Notice } from "../hospitals/parts";
 import { showUnitToast } from "../treatment-units/UnitToast";
 import { BASIC_SWITCHES, V2_SWITCHES, fetchPointsSettings, percentValid, savePointsSettings, settingsErrorKey, wholeValid, type PointSettings } from "@/lib/points";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
@@ -35,7 +35,7 @@ export default function SettingsPanel({ canWrite }: { canWrite: boolean }) {
     void fetchPointsSettings(c.signal).then((res) => {
       if (c.signal.aborted) return;
       if (res.ok) { setData(res.data); setFailed(false); }
-      else if (res.status === 401) window.location.assign(PHP_ADMIN_URL);
+      else if (res.status === 401) window.location.assign(loginUrl());
       else setFailed(true);
     });
     return () => c.abort();
@@ -92,7 +92,7 @@ function SettingsForm({ data, canWrite, onSaved }: { data: PointSettings; canWri
     for (const k of BASIC_SWITCHES) basic[k] = form.sw[k] === true;
     for (const k of NUM_BASIC) basic[k] = Number(form.num[k].trim());
     const first = await savePointsSettings("basic", basic);
-    if (!first.ok && first.status === 401) { window.location.assign(PHP_ADMIN_URL); return; }
+    if (!first.ok && first.status === 401) { window.location.assign(loginUrl()); return; }
     if (!first.ok) { setBusy(false); setBad(Object.keys(first.fields)); setError(t(settingsErrorKey(first))); return; }
     let latest = first.data;
     if (v2Open) {
@@ -102,7 +102,7 @@ function SettingsForm({ data, canWrite, onSaved }: { data: PointSettings; canWri
       for (const k of NUM_V2) v2[k] = Number(form.num[k].trim());
       v2.v2_holidays = typeof data.v2.v2_holidays === "string" ? data.v2.v2_holidays : "";
       const second = await savePointsSettings("v2", v2);
-      if (!second.ok && second.status === 401) { window.location.assign(PHP_ADMIN_URL); return; }
+      if (!second.ok && second.status === 401) { window.location.assign(loginUrl()); return; }
       if (!second.ok) {
         // The first part is already stored.
         setBusy(false);

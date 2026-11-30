@@ -7,7 +7,7 @@ import AdminShell from "../AdminShell";
 import { Notice } from "../hospitals/parts";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { fetchMe, type Me } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/locale";
 import AutoTab from "./AutoTab";
@@ -19,7 +19,7 @@ import { NOTIFICATION_TABS, TAB_LABEL, notificationsHref, parseTab, type Notific
 import { fetchNotificationOptions, fetchScheduled, type NotificationOptions } from "@/lib/notificationsApi";
 
 type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** Sending notifications to members: the page frame (who may open it, the tabs). The tabs themselves come in their own files. Super admin only. */
 export default function NotificationsPage() {

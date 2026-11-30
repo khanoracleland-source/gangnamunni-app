@@ -21,7 +21,7 @@ import {
   type Me,
   type TreatmentGroup,
 } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatDay, formatNumber } from "@/lib/format";
 import { failureKey } from "@/lib/hospitalEdit";
 import { SEARCH_MAX_LENGTH, hasFilters, listHref, pageWindow, parseListQuery } from "@/lib/hospitals";
@@ -94,7 +94,7 @@ export default function HospitalList() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403)) {
@@ -185,7 +185,7 @@ export default function HospitalList() {
     }
     if (res.status === 401) {
       halted.current = true;
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     setAskError(res.status === 403 || res.status === 404 ? failureKey(res.status) : "h.act.fail");

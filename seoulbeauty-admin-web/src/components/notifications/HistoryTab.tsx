@@ -8,7 +8,7 @@ import { Notice } from "../hospitals/parts";
 import { LedgerRow } from "./NtParts";
 import { useWide } from "./useWide";
 import type { ApiResult } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -17,7 +17,7 @@ import { autoWho, parseId, typeKey } from "@/lib/notifications";
 import { fetchHistory, fetchHistoryDetail, type HistoryDetail, type HistoryList } from "@/lib/notificationsApi";
 import { pageButtons } from "@/lib/bookings";
 
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 const FILTERS = ["", "sent", "failed", "skipped"] as const;
 const CODES = ["setting", "night", "no_token", "topic", "fcm_disabled", "apns_auth", "deadline", "credentials", "in_app_error"];
 

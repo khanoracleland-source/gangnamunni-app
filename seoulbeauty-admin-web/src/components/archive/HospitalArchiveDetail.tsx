@@ -9,7 +9,7 @@ import { Notice, Section } from "../hospitals/parts";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, NotFoundScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { ackArchive, fetchArchiveItem, fetchArchiveList, fetchMe, type ArchiveDetail as ArchiveDetailData, type Me } from "@/lib/api";
 import { announceArchiveDue } from "@/lib/archive";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatDayTime, formatNumber } from "@/lib/format";
 import { failureKey } from "@/lib/hospitalEdit";
 import type { MessageKey } from "@/lib/i18n";
@@ -73,7 +73,7 @@ export default function HospitalArchiveDetail({ id }: { id: string }) {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403) || (me.ok && me.data.admin.scope !== "all")) {
@@ -120,7 +120,7 @@ export default function HospitalArchiveDetail({ id }: { id: string }) {
     }
     if (res.status === 401) {
       halted.current = true;
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     setAckError(failureKey(res.status));

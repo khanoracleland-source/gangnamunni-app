@@ -13,7 +13,7 @@ import {
   type ApiResult, type BookingAction, type BookingDetail, type BookingHospital, type BookingList, type BookingRow, type Me, type WriteResult,
 } from "@/lib/api";
 import { BOOKING_STATUSES, EMPTY_FILTERS, dayBefore, filtersFromSearch, isBookingStatus, pageButtons, queryKey, todayIso, toQuery, type BookingStatus, type Filters } from "@/lib/bookings";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/locale";
@@ -22,7 +22,7 @@ type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
 const STATUS_ICON: Record<BookingStatus, IconName> = { pending: "clock", hospital_checking: "search", confirmed: "check", completed: "clipboard", cancelled: "close", refunded: "refresh", no_show: "ban" };
 const stKey = (s: string) => `bk.st.${s}` as MessageKey;
 const actKey = (a: BookingAction) => `bk.act.${a}` as MessageKey;
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 type Failure = Extract<WriteResult<unknown>, { ok: false }>;
 /** The sentence for a refused change. */

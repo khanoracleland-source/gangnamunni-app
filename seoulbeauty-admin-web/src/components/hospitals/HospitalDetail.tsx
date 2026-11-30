@@ -24,7 +24,7 @@ import {
   type HospitalImage,
   type Me,
 } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatDayTime, formatNumber } from "@/lib/format";
 import { DAY_KEYS, failureKey } from "@/lib/hospitalEdit";
 import {
@@ -143,7 +143,7 @@ export default function HospitalDetail({ id }: { id: string }) {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403)) {
@@ -220,7 +220,7 @@ export default function HospitalDetail({ id }: { id: string }) {
     }
     if (res.status === 401) {
       halted.current = true;
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.status === 409 && res.error === "already_reviewed") {

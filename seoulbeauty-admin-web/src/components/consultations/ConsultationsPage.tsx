@@ -10,13 +10,13 @@ import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type Er
 import { fetchConsultationHospitals, fetchConsultations, fetchMe, type ApiResult, type ConsultationHospital, type ConsultationList, type ConsultationRow, type Me } from "@/lib/api";
 import { pageButtons } from "@/lib/bookings";
 import { CONSULTATION_STATUSES, EMPTY_FILTERS, TYPE_KEYS, filtersFromSearch, isConsultationStatus, isStale, queryKey, tagValue, toQuery, type ConsultationStatus, type Filters } from "@/lib/consultations";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
 type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 const stKey = (s: string) => `cs.st.${s}` as MessageKey;
 
 const WIDE = "(min-width: 1280px)";

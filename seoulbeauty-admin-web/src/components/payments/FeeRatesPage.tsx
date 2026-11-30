@@ -7,13 +7,13 @@ import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { createFeeRate, deleteFeeRate, fetchFeeRates, fetchMe, type ApiResult, type FeeRateItem, type FeeRates, type Me } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { addDays, bpToPercent, methodKey, percentToBp } from "@/lib/paymentFees";
 
 type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
 const METHODS = ["card", "bank_transfer"] as const;
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** The fee rates per payment method: super admin only. A rate applies from its start date; payments already made keep the rate they had. */
 export default function FeeRatesPage() {

@@ -11,7 +11,7 @@ import CategoriesTab from "./CategoriesTab";
 import ConflictsTab from "./ConflictsTab";
 import TreatmentsTab from "./TreatmentsTab";
 import { fetchMe, fetchTreatments, type Me, type TreatmentsData } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -52,7 +52,7 @@ export default function TreatmentsPage() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403)) {

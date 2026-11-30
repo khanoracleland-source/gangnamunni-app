@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import { deleteAdmin, type AdminAccount } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 
 /**
@@ -58,7 +58,7 @@ export default function DeleteAdminDialog({
     }
     setBusy(false);
     if (res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.status === 409) {

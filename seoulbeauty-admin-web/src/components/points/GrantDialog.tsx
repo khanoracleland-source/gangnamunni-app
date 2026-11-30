@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { Notice } from "../hospitals/parts";
 import { Modal } from "../members/MemberDialogs";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { REASON_MAX, grantErrorKey, grantFormError, grantPoints, memberLabel, normalizeReason, parseAmount, reasonLength, searchPointMembers, type MemberRef } from "@/lib/points";
 
@@ -49,7 +49,7 @@ export default function GrantDialog({ onClose, onDone }: { onClose: () => void; 
     setError(null);
     const res = await grantPoints({ member, direction, amount: value, reason: normalizeReason(reason) });
     if (!res.ok && res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.ok) {

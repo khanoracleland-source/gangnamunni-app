@@ -11,7 +11,7 @@ import { DecisionActions, DecisionButtons, useDecision } from "./useDecision";
 import { useDelete } from "./useDelete";
 import { usePostEdit } from "./usePostEdit";
 import { fetchModerationPosts, type ModerationPage, type PostItem } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatDay, formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -39,7 +39,7 @@ export default function PostsTab({ view, canDecide, canEdit, canDelete }: { view
         return;
       }
       if (res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       setState((s) => (s.data ? { ...s, stale: true, settled: requestId } : { data: null, failed: true, stale: false, settled: requestId }));

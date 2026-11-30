@@ -7,13 +7,13 @@ import { Pager } from "./PaymentsTables";
 import {
   fetchPaymentBoard, fetchPaymentOverview, fetchPaymentSection, type ApiResult, type BoardBox, type BoardPeriod, type PaymentBoard, type PaymentOverview, type PaymentSection, type SectionRow, type SectionStage,
 } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { bpToPercent, methodKey } from "@/lib/paymentFees";
 import { monthDay, monthDayTime, won, wonOrDash } from "@/lib/payments";
 
 const STAGES: SectionStage[] = ["held", "counted", "received"];
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** A "?" that explains a figure; it opens on hover, focus or press and closes with Escape. */
 function Help({ text, label }: { text: string; label: string }) {

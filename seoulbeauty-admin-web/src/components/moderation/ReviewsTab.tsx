@@ -11,7 +11,7 @@ import { DecisionActions, DecisionButtons, useDecision } from "./useDecision";
 import { useDelete } from "./useDelete";
 import { useReviewEdit } from "./useReviewEdit";
 import { fetchModerationReviews, type DoctorHospitalOption, type ModerationCounts, type ModerationPage, type ModerationState, type ReviewItem } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatDay, formatNumber } from "@/lib/format";
 import { pageWindow } from "@/lib/hospitals";
 import type { MessageKey } from "@/lib/i18n";
@@ -40,7 +40,7 @@ export default function ReviewsTab({ view, hospitals, isSuper, canDecide, canEdi
         return;
       }
       if (res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       setState((s) => (s.data ? { ...s, phase: "ready", stale: true, settled: requestId } : { phase: "error", data: null, stale: false, settled: requestId }));

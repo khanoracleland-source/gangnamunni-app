@@ -6,7 +6,7 @@ import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import { showUnitToast } from "../treatment-units/UnitToast";
 import type { ApiResult } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 import { formatNumber } from "@/lib/format";
@@ -14,7 +14,7 @@ import { minuteOf } from "@/lib/members";
 import { notificationsHref, typeKey, writeErrorKey } from "@/lib/notifications";
 import { cancelScheduled, fetchScheduled, type ScheduledItem, type ScheduledList } from "@/lib/notificationsApi";
 
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 const STATUS: Record<ScheduledItem["status"], MessageKey> = { pending: "nt.sc.st.pending", running: "nt.sc.st.running", done: "nt.sc.st.done", failed: "nt.sc.st.failed", cancelled: "nt.sc.st.cancelled" };
 const KNOWN_ERRORS: Record<string, MessageKey> = { "missed: too late to send": "nt.sc.err.missed", "bad payload": "nt.sc.err.bad_payload", no_recipients: "nt.err.no_recipients", nobody_allowed: "nt.err.nobody_allowed" };
 

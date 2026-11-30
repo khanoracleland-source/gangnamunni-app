@@ -14,7 +14,7 @@ import DoctorPhoto from "./DoctorPhoto";
 import HospitalCombo from "../payments/HospitalCombo";
 import DoctorReorder from "./DoctorReorder";
 import { fetchDoctorHospitals, fetchDoctors, fetchMe, type DoctorCard, type DoctorHospitalOption, type DoctorListData, type DoctorListQuery, type DoctorStatusFilter, type Me } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { DOCTOR_SEARCH_MAX, doctorsHref, hasDoctorFilters, levelLabelKey, levelSummary, parseDoctorQuery, statusLabelKey } from "@/lib/doctors";
 import { formatNumber } from "@/lib/format";
 import { pageWindow } from "@/lib/hospitals";
@@ -54,7 +54,7 @@ export default function DoctorsPage() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403)) {

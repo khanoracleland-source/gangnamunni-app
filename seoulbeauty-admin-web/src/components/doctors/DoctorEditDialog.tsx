@@ -19,7 +19,7 @@ import {
   type DoctorHospitalOption,
   type DoctorTreatmentOption,
 } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import {
   DOCTOR_PHOTO_ACCEPT,
   SPECIALTY_CHOICES,
@@ -108,7 +108,7 @@ export default function DoctorEditDialog({
       const res = await fetchDoctor(doctorId, controller.signal);
       if (controller.signal.aborted) return;
       if (!res.ok) {
-        if (res.status === 401) window.location.assign(PHP_ADMIN_URL);
+        if (res.status === 401) window.location.assign(loginUrl());
         else setLoad("error");
         return;
       }
@@ -240,7 +240,7 @@ export default function DoctorEditDialog({
       return;
     }
     if (res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     const f = editFailure(res);
@@ -266,7 +266,7 @@ export default function DoctorEditDialog({
       onDone({ kind: "retired", name: doc.name });
       return;
     }
-    if (res.status === 401) window.location.assign(PHP_ADMIN_URL);
+    if (res.status === 401) window.location.assign(loginUrl());
     else setActError(actionFailureKey(res));
   };
   const switchActive = async () => {
@@ -280,7 +280,7 @@ export default function DoctorEditDialog({
       onDone({ kind: active ? "activated" : "deactivated", name: doc.name });
       return;
     }
-    if (res.status === 401) window.location.assign(PHP_ADMIN_URL);
+    if (res.status === 401) window.location.assign(loginUrl());
     else setActError(actionFailureKey(res));
   };
   const remove = async () => {
@@ -293,7 +293,7 @@ export default function DoctorEditDialog({
       onDone({ kind: "deleted", name: doc.name });
       return;
     }
-    if (res.status === 401) window.location.assign(PHP_ADMIN_URL);
+    if (res.status === 401) window.location.assign(loginUrl());
     else setActError(actionFailureKey(res));
   };
 

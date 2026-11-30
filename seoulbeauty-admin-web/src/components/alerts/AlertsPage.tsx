@@ -9,11 +9,11 @@ import PurgeDialog from "./PurgeDialog";
 import { fetchMe, type Me } from "@/lib/api";
 import type { AlertTab } from "@/lib/alerts";
 import { markAlertsTabRead, type AlertCounts } from "@/lib/alertsApi";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 
 type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** The admin's own alert inbox: the page frame (who may open it). Every signed-in admin sees only their own alerts. */
 export default function AlertsPage() {

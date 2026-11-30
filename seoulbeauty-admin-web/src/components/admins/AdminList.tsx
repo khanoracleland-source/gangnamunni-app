@@ -9,7 +9,7 @@ import AdminFormDialog from "./AdminFormDialog";
 import DeleteAdminDialog from "./DeleteAdminDialog";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { fetchAdmins, fetchMe, setAdminActive, type AdminAccount, type AdminListData, type Me } from "@/lib/api";
-import { PHP_ADMIN_URL, PHP_BASE_URL } from "@/lib/config";
+import { PHP_BASE_URL, loginUrl } from "@/lib/config";
 import { formatDayTime } from "@/lib/format";
 import { groupAccounts, isKnownRole, passedDays } from "@/lib/admins";
 import { useT } from "@/lib/locale";
@@ -35,7 +35,7 @@ export default function AdminList() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403)) {
@@ -101,7 +101,7 @@ export default function AdminList() {
     }
     if (res.status === 401) {
       halted.current = true;
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     setAskError(

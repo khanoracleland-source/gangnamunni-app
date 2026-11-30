@@ -18,7 +18,7 @@ import SuccessDialog from "./SuccessDialog";
 import TreatmentsSection from "./TreatmentsSection";
 import type { IconName } from "../Icon";
 import { fetchMe, type Me } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import {
   SECTION_IDS,
   SECTION_TITLE_KEYS,
@@ -78,7 +78,7 @@ export default function HospitalApplyPage() {
       if (!me.ok) {
         if (me.status === 401) {
           setState((s) => ({ ...s, phase: "redirecting" }));
-          window.location.assign(PHP_ADMIN_URL);
+          window.location.assign(loginUrl());
         } else if (me.status === 403) setState({ phase: "forbidden", errorKind: "load", me: null, options: null });
         else setState({ phase: "error", errorKind: me.status === 404 ? "disabled" : me.status === 503 ? "session" : "load", me: null, options: null });
         return;
@@ -96,7 +96,7 @@ export default function HospitalApplyPage() {
       if (!options.ok) {
         if (options.status === 401) {
           setState((s) => ({ ...s, phase: "redirecting" }));
-          window.location.assign(PHP_ADMIN_URL);
+          window.location.assign(loginUrl());
         } else if (options.status === 403) setState({ phase: "forbidden", errorKind: "load", me: me.data, options: null });
         else setState({ phase: "error", errorKind: options.status === 404 ? "disabled" : options.status === 503 ? "session" : options.status === 0 ? "network" : "load", me: me.data, options: null });
         return;
@@ -282,7 +282,7 @@ export default function HospitalApplyPage() {
   const failSubmit = (result: SubmitFailure) => {
     if (result.status === 401) {
       leaving.current = true;
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (result.error === "duplicate_phone") {

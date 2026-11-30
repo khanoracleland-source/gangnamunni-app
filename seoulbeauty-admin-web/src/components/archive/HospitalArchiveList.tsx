@@ -9,7 +9,7 @@ import { Notice, Pill, Section } from "../hospitals/parts";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { fetchArchiveList, fetchMe, type ArchiveItem, type ArchiveList as ArchiveListData, type Me } from "@/lib/api";
 import { announceArchiveDue, archiveHref, parseArchiveQuery, type ArchiveQuery } from "@/lib/archive";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatDay, formatNumber } from "@/lib/format";
 import { pageWindow } from "@/lib/hospitals";
 import { useT } from "@/lib/locale";
@@ -50,7 +50,7 @@ export default function HospitalArchiveList() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403) || (me.ok && me.data.admin.scope !== "all")) {

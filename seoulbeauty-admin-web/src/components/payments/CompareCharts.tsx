@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Notice } from "../hospitals/parts";
 import { fetchPaymentsCompare, type ApiResult, type CompareMetric, type PaymentsCompare } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { changeDirection, formatPercent } from "@/lib/format";
 import { useT } from "@/lib/locale";
 import { COMPARE_METRICS, addDaysIso, axisIsMillions, millions, monthDay, niceMax, won } from "@/lib/payments";
@@ -143,7 +143,7 @@ export default function CompareCharts({ hospitalId }: { hospitalId: number }) {
     void fetchPaymentsCompare(hospitalId, metric, c.signal).then((res) => {
       if (c.signal.aborted) return;
       if (!res.ok && res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       setGot({ key, res });

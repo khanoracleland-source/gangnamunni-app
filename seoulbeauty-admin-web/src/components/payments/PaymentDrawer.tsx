@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import { fetchPaymentDetail, refundPayment, type ApiResult, type PaymentDetail } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { monthDayTime, newRequestId, REFUND_REASONS, won } from "@/lib/payments";
 
@@ -40,7 +40,7 @@ export default function PaymentDrawer({ id, onClose, onChanged }: { id: number; 
     const c = new AbortController();
     void fetchPaymentDetail(id, c.signal).then((res) => {
       if (c.signal.aborted) return;
-      if (!res.ok && res.status === 401) { window.location.assign(PHP_ADMIN_URL); return; }
+      if (!res.ok && res.status === 401) { window.location.assign(loginUrl()); return; }
       setGot({ key, res });
     });
     return () => c.abort();
@@ -67,7 +67,7 @@ export default function PaymentDrawer({ id, onClose, onChanged }: { id: number; 
       close();
       return;
     }
-    if (res.status === 401) { window.location.assign(PHP_ADMIN_URL); return; }
+    if (res.status === 401) { window.location.assign(loginUrl()); return; }
     if (res.error === "request_failed" || res.error === "rejected") requestId.current = newRequestId();
     const code = res.error === "refund_blocked" ? (BLOCKS.includes(res.reason ?? "") ? `pay.rf.block.${res.reason}` : "pay.rf.err.generic") : ERRORS.includes(res.error) ? `pay.rf.err.${res.error}` : "pay.rf.err.generic";
     setError(t(code as never));

@@ -11,7 +11,7 @@ import { showUnitToast } from "../treatment-units/UnitToast";
 import BannerDialog from "./BannerDialog";
 import { deleteBanner, fetchBanners, setBannerHome, type BannerItem, type BannerPageData, type BannerView, type DoctorHospitalOption } from "@/lib/api";
 import { BANNER_PER_PAGE, BANNER_VIEWS, bannerHref, bannerImageHref, bannerLinkHref, hasBannerFilters, type BannerListView } from "@/lib/banners";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { pageWindow } from "@/lib/hospitals";
 import type { MessageKey } from "@/lib/i18n";
@@ -46,7 +46,7 @@ export default function BannerList({ view, hospitals, canWrite }: { view: Banner
         return;
       }
       if (res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       setState((s) => (s.data ? { ...s, phase: "ready", stale: true, settled: requestId } : { phase: "error", data: null, stale: false, settled: requestId }));

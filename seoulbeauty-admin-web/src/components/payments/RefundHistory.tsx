@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import { fetchRefundHistory, type ApiResult, type RefundHistory as History, type RefundHistoryRow } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { monthDayTime, won } from "@/lib/payments";
 
@@ -21,7 +21,7 @@ export default function RefundHistory({ own }: { own: boolean }) {
     const c = new AbortController();
     void fetchRefundHistory(page, c.signal).then((res) => {
       if (c.signal.aborted) return;
-      if (!res.ok && res.status === 401) { window.location.assign(PHP_ADMIN_URL); return; }
+      if (!res.ok && res.status === 401) { window.location.assign(loginUrl()); return; }
       if (res.ok) setRows((prev) => (page === 1 ? res.data.items : [...prev.filter((r) => !res.data.items.some((n) => n.id === r.id)), ...res.data.items]));
       setLast({ key, res });
     });

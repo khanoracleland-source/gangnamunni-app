@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import { Notice } from "./parts";
 import { rejectHospital } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { failureKey } from "@/lib/hospitalEdit";
 import { useT } from "@/lib/locale";
 
@@ -60,7 +60,7 @@ export default function RejectHospitalDialog({
     }
     setBusy(false);
     if (res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.status === 400 && res.error === "reason_required") {

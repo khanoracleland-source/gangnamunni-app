@@ -7,7 +7,7 @@ import { Notice } from "../hospitals/parts";
 import { showUnitToast } from "../treatment-units/UnitToast";
 import { changeConsultationStatus, saveConsultationMessage, type ConsultationDetail } from "@/lib/api";
 import { ACTION_STATUS, MESSAGE_MAX, PUSH_APPROVED, PUSH_FAILED, actionsFor, messageLength, type ConsultationAction } from "@/lib/consultations";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
@@ -101,7 +101,7 @@ export function ConfirmDialog({ d, action, onClose, onDone }: {
     const res = await changeConsultationStatus(d.id, ACTION_STATUS[action]);
     if (!res.ok && res.status === 401) {
       // Stay locked while the browser leaves for the login.
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.ok) {
@@ -163,7 +163,7 @@ export function MessageDialog({ d, onClose, onSaved }: { d: ConsultationDetail; 
     setError(null);
     const res = await saveConsultationMessage(d.id, value);
     if (!res.ok && res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.ok) {

@@ -6,7 +6,7 @@ import { showUnitToast } from "../treatment-units/UnitToast";
 import HospitalCombo from "../payments/HospitalCombo";
 import DoctorPhoto from "./DoctorPhoto";
 import { fetchDoctorOrder, moveDoctor, type DoctorHospitalOption, type DoctorOrderItem } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { actionFailureKey } from "@/lib/doctors";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/locale";
@@ -150,7 +150,7 @@ function Board({
     setLive("");
     liveTimer.current = window.setTimeout(() => setLive(text), 30);
   };
-  const endSession = () => window.location.assign(PHP_ADMIN_URL);
+  const endSession = () => window.location.assign(loginUrl());
 
   useEffect(() => {
     const controller = new AbortController();

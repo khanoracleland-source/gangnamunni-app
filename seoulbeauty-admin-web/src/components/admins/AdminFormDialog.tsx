@@ -9,7 +9,7 @@ import {
   ASSIGNABLE_ROLES, NOTIFICATION_TYPES, createBody, editBody, emptyForm, formFromAccount, hasChanges, isKnownRole, serverFieldErrors, validateForm,
   type AdminForm,
 } from "@/lib/admins";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
@@ -66,7 +66,7 @@ export default function AdminFormDialog({
 
   const failure = (res: WriteFailure) => {
     if (res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.status === 400) {

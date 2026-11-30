@@ -10,7 +10,7 @@ import Icon from "./Icon";
 import Metric, { type MetricId } from "./Metric";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "./StateScreens";
 import { fetchMe, fetchSummary, type Admin, type DashboardSummary, type Features } from "@/lib/api";
-import { PHP_ADMIN_URL, REFRESH_INTERVAL_MS } from "@/lib/config";
+import { PHP_ADMIN_URL, REFRESH_INTERVAL_MS, loginUrl } from "@/lib/config";
 import { formatClock, formatNumber, formatPercent, percentOf } from "@/lib/format";
 import { dayBefore, todayIso } from "@/lib/bookings";
 import type { MessageKey } from "@/lib/i18n";
@@ -59,7 +59,7 @@ export default function Dashboard() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       // A hospital account has no dashboard (its API answers 403): its home is the hospitals page.

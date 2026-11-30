@@ -8,13 +8,13 @@ import { ALERT_TABS, ALERT_UNREAD_EVENT, dayGroup, TAB_TYPE_LIST, alertMeta, res
 import { fetchAlerts, markAlertRead, type AlertCounts, type AlertItem, type AlertsList } from "@/lib/alertsApi";
 import { pageButtons } from "@/lib/bookings";
 import type { Features, Scope } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 import { newPageFor } from "@/lib/menu";
 
-const leaveToLogin = () => window.location.assign(PHP_ADMIN_URL);
+const leaveToLogin = () => window.location.assign(loginUrl());
 const TAB_LABEL: Record<AlertTab, MessageKey> = { all: "alerts.tab.all", activity: "alerts.tab.activity", pending: "alerts.tab.pending", system: "alerts.tab.system" };
 /** `now`: the clock when the answer arrived (the times of the rows are counted from it). */
 type Loaded = { key: string; list: AlertsList | null; status: number; now: number };

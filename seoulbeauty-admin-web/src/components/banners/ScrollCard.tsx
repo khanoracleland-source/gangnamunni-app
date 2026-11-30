@@ -5,7 +5,7 @@ import Icon from "../Icon";
 import { showUnitToast } from "../treatment-units/UnitToast";
 import { fetchBannerScroll, saveBannerScroll } from "@/lib/api";
 import { SCROLL_MAX, SCROLL_MIN } from "@/lib/banners";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
@@ -30,7 +30,7 @@ export default function ScrollCard({ canWrite }: { canWrite: boolean }) {
         setSeconds(String(res.data.intervalSeconds));
         setLoaded(true);
       } else if (res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
       }
     })();
     return () => controller.abort();

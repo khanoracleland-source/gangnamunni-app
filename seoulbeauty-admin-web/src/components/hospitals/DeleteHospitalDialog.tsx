@@ -12,7 +12,7 @@ import {
   type DeleteCheck,
 } from "@/lib/api";
 import { isFutureKst, minutePrecision } from "@/lib/archive";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { failureKey } from "@/lib/hospitalEdit";
 import type { MessageKey } from "@/lib/i18n";
@@ -78,7 +78,7 @@ export default function DeleteHospitalDialog({
         return;
       }
       if (res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       setPhase({ kind: "failed", key: failureKey(res.status) });
@@ -108,7 +108,7 @@ export default function DeleteHospitalDialog({
     }
     setBusy(false);
     if (res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.status === 400 && res.fields.confirmName) {
@@ -134,7 +134,7 @@ export default function DeleteHospitalDialog({
       return;
     }
     if (res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     setError(t(failureKey(res.status)));

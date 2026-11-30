@@ -18,3 +18,22 @@ export const THEME_STORAGE_KEY = "admin_theme";
 
 /** How often the dashboard numbers are fetched again while the tab is visible. */
 export const REFRESH_INTERVAL_MS = 60_000;
+
+/** Build-time switch: 1 = the panel's own login page (/login) is where a signed-out visitor is sent; anything else = the PHP login (the old behaviour). */
+export const NEST_LOGIN_ON = process.env.NEXT_PUBLIC_ADMIN_NEST_LOGIN === "1";
+
+/** The panel's own login page. */
+export const LOGIN_PATH = `${BASE_PATH}/login`;
+
+/** The login page after signing out (it must not send the visitor straight back in). */
+export const LOGIN_OUT_URL = `${LOGIN_PATH}?out=1`;
+
+/**
+ * Where a visitor without a session is sent. With the panel's own login on, that is /login with the page they were on
+ * as `next`, so they come back to it after signing in; otherwise the PHP admin, which shows its login form.
+ */
+export function loginUrl(): string {
+  if (!NEST_LOGIN_ON) return PHP_ADMIN_URL;
+  if (typeof window === "undefined" || window.location.pathname.startsWith(LOGIN_PATH)) return LOGIN_PATH;
+  return `${LOGIN_PATH}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+}

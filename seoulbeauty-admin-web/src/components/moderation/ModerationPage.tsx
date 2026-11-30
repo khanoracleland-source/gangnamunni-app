@@ -9,7 +9,7 @@ import { Notice } from "../hospitals/parts";
 import PostsTab from "./PostsTab";
 import ReviewsTab from "./ReviewsTab";
 import { fetchMe, fetchModerationHospitals, type DoctorHospitalOption, type Me } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { moderationHref, parseModerationView, type ModerationTab } from "@/lib/moderation";
 
@@ -36,7 +36,7 @@ export default function ModerationPage() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403)) {

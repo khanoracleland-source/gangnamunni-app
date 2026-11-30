@@ -5,7 +5,7 @@ import Icon from "../Icon";
 import { showUnitToast } from "../treatment-units/UnitToast";
 import { Pill } from "./parts";
 import { fetchOrderBoard, moveHospital, type OrderBoardItem } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/locale";
 
@@ -92,7 +92,7 @@ export default function HospitalReorder({ onExit, onShowInactive }: { onExit: ()
     liveTimer.current = window.setTimeout(() => setLive(text), 30);
   };
 
-  const endSession = () => window.location.assign(PHP_ADMIN_URL);
+  const endSession = () => window.location.assign(loginUrl());
 
   // The first load, and "try again" after a failed one.
   useEffect(() => {
@@ -107,7 +107,7 @@ export default function HospitalReorder({ onExit, onShowInactive }: { onExit: ()
         return;
       }
       if (res.status === 401) {
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       setPhase("error");

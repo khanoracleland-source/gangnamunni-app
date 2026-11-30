@@ -1,0 +1,65 @@
+import { getJson } from "./api";
+import { BASE_PATH, LOGIN_OUT_URL } from "./config";
+
+export type SignInResult =
+  | { ok: true }
+  | { ok: false; reason: "invalid" | "role" | "unavailable" | "network" }
+  | { ok: false; reason: "blocked"; retryAfter: number };
+
+const HEADERS = { Accept: "application/json", "Content-Type": "application/json", "X-Requested-With": "admin-next" } as const;
+
+/** Signs in with the panel's own session; on success the server has set the session cookie. */
+export async function signIn(username: string, password: string): Promise<SignInResult> {
+  try {
+    const res = await fetch(`${BASE_PATH}/api/v1/auth/login`, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: HEADERS,
+      body: JSON.stringify({ username, password }),
+    });
+    if (res.ok) return { ok: true };
+    if (res.status === 401 || res.status === 400) return { ok: false, reason: "invalid" };
+    if (res.status === 403) return { ok: false, reason: "role" };
+    if (res.status === 429) {
+      const body = (await res.json().catch(() => null)) as { retryAfter?: unknown } | null;
+      const fromHeader = Number(res.headers.get("Retry-After"));
+      const wait = Number(body?.retryAfter) || fromHeader || 60;
+      return { ok: false, reason: "blocked", retryAfter: wait > 0 ? wait : 60 };
+    }
+    return { ok: false, reason: res.status === 0 ? "network" : "unavailable" };
+  } catch {
+    return { ok: false, reason: "network" };
+  }
+}
+
+/** Ends the panel's own session (the cookie is cleared by the server). A failure is not shown: the visitor leaves either way. */
+export async function signOut(): Promise<void> {
+  try {
+    await fetch(`${BASE_PATH}/api/v1/auth/logout`, { method: "POST", credentials: "same-origin", cache: "no-store", headers: HEADERS, body: "{}" });
+  } catch {
+    /* leaving anyway */
+  }
+}
+
+/** Signs out, then opens the login page (a full page load, so no data of the old session stays on screen). */
+export async function signOutAndLeave(): Promise<void> {
+  await signOut();
+  window.location.assign(LOGIN_OUT_URL);
+}
+
+/** Whether somebody is signed in already (this panel's session, or in the transition the PHP one). */
+export async function isSignedIn(signal?: AbortSignal): Promise<boolean> {
+  const res = await getJson("/v1/auth/session", signal);
+  if (!res.ok) return false;
+  return (res.data as { loggedIn?: unknown } | null)?.loggedIn === true;
+}
+
+/** Where to go after signing in: only an address inside this panel (never the login page itself, never another site). */
+export function safeNext(raw: string | undefined): string {
+  const home = `${BASE_PATH}/`;
+  if (!raw) return home;
+  if (!raw.startsWith(`${BASE_PATH}/`) || raw.startsWith("//") || raw.includes("\\") || /[\u0000-\u001f]/.test(raw)) return home;
+  if (raw.startsWith(`${BASE_PATH}/login`)) return home;
+  return raw;
+}

@@ -28,7 +28,7 @@ import {
   type WriteResult,
 } from "@/lib/api";
 import { CATEGORY_NAME_MAX, checkCategoryName, homeRanks, movedIds, nextCategoryOrder, type NameProblem } from "@/lib/categoryBoard";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -80,7 +80,7 @@ export default function CategoryBoardPage() {
       if (statuses.includes(401)) {
         halted.current = true;
         setState((s) => ({ ...s, phase: "redirecting" }));
-        window.location.assign(PHP_ADMIN_URL);
+        window.location.assign(loginUrl());
         return;
       }
       if (statuses.includes(403) || (me.ok && me.data.admin.scope !== "all")) {

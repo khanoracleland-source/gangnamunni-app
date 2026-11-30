@@ -6,7 +6,7 @@ import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import { showUnitToast } from "../treatment-units/UnitToast";
 import { changeMemberEmail, changeMemberStatus, resetMemberPassword, type MemberDetail } from "@/lib/api";
-import { PHP_ADMIN_URL } from "@/lib/config";
+import { loginUrl } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 import { PASSWORD_RE, writeErrorKey } from "@/lib/members";
@@ -63,7 +63,7 @@ export function EmailDialog({ m, onClose, onDone }: { m: MemberDetail; onClose: 
     setError(null);
     const res = await changeMemberEmail(m.no, email);
     if (!res.ok && res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.ok) {
@@ -110,7 +110,7 @@ export function PasswordDialog({ m, onClose, onDone }: { m: MemberDetail; onClos
     setError(null);
     const res = await resetMemberPassword(m.no, value);
     if (!res.ok && res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.ok) {
@@ -159,7 +159,7 @@ export function StatusDialog({ m, action, onClose, onDone }: { m: MemberDetail; 
     setError(null);
     const res = await changeMemberStatus(m.no, target);
     if (!res.ok && res.status === 401) {
-      window.location.assign(PHP_ADMIN_URL);
+      window.location.assign(loginUrl());
       return;
     }
     if (res.ok) {
