@@ -263,7 +263,7 @@ export type PostItem = ReturnType<typeof toPostItem>;
 export type Decision = 'approve' | 'reject';
 
 export const lockReviewQuery = (id: number): Query => ({
-  sql: 'SELECT id, hospital_id, booking_id, review_status, is_active, title, content, rating, treatments, doctor_name, updated_at FROM hospital_reviews WHERE id = ? LIMIT 1 FOR UPDATE',
+  sql: 'SELECT id, hospital_id, booking_id, user_id, review_status, is_active, title, content, rating, treatments, doctor_name, updated_at FROM hospital_reviews WHERE id = ? LIMIT 1 FOR UPDATE',
   values: [id],
 });
 

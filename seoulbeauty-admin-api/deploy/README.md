@@ -1714,3 +1714,8 @@ A star in front of each page of the sidebar; a starred page moves to the "주요
 3. `ADMIN_MENU_FAVORITES_ENABLED=1` in `.env`, restart the service. Anything but 1 = off: routes answer 404 and the sidebar shows no stars.
 4. Routes: `GET /v1/menu/favorites` -> `{ keys }` (in the order starred); `POST /v1/menu/favorites/toggle` `{ "menuKey": "points" }` -> `{ favorite, menuKey }` (needs the CSRF header; the key is `[a-z0-9_]`, 1..80, else 400 `bad_menu_key`; at most 100 stars per admin, else 409 `too_many`; 503 `not_ready` while the tables or GRANTs are missing).
 An admin who never starred anything sees the defaults `hospitals`, `bookings`, `booking_revenue` (nothing is written for that); the first toggle stores them (sort 10, 20, 30) and then toggles, as the old admin does. The API checks only the form of the key, not whether the admin may open that page: the sidebar shows a starred page only if the admin can open it.
+
+## Points engine, part 1 (earning)
+
+Order: (1) run `deploy/sql/points_engine.sql` as the DB admin (lots tables, grants, `v2_schema_version=1`); (2) build, then `npm run points-backfill -- --dry-run` and, when the check is clean, `npm run points-backfill` (rebuilds the lots of every member from the ledger and sets `lots_ready=1`); (3) set `ADMIN_REVIEWS_POINTS=1` and `ADMIN_BOOKINGS_POINTS=1` in this API's `.env`, and `APP_POINTS_SIGNUP=1` in the app API's `.env`; (4) restart both services.
+The amounts come from the points settings screen (master switch, sign-up / review points, booking percent, expiry days). Every earning is idempotent (one per sign-up, review, booking) and best effort: a failure is logged and never blocks the review, booking or sign-up itself.

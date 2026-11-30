@@ -9,7 +9,8 @@
     "start:dev": "node --env-file-if-exists=.env -r ts-node/register src/main.ts",
     "test": "jest",
     "notifications-scheduled": "node --env-file-if-exists=.env dist/notifications-scheduled.cli.js",
-    "notifications-cleanup": "node --env-file-if-exists=.env dist/notifications-cleanup.cli.js"
+    "notifications-cleanup": "node --env-file-if-exists=.env dist/notifications-cleanup.cli.js",
+    "points-backfill": "node --env-file-if-exists=.env dist/points-backfill.cli.js"
   },
   "engines": {
     "node": ">=22.9"

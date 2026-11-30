@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash as nodeSha, randomBytes } from 'crypto';
 import { DB, DbConn, DbPool } from '../db/db.module';
 import { MailService } from '../mail/mail.service';
+import { PointsEarnService } from '../points/points.earn.service';
 import { createHash, escapeHtml } from '../password-lost/password-lost.logic';
 import { nickReserved, prohibitedMail } from '../register/register.logic';
 import { candidates, convertId, socialNick, validEmail } from './social-register.logic';
@@ -12,12 +13,12 @@ export type CreateResult = { ok: true; mbId: string } | { ok: false; error: 'inv
 
 /**
  * Social sign-up (plugin/social/register_member.php + register_member_update.php): same g5_member row, same uniqueness rules, plus the
- * profile link. The sign-up bonus, HMS sync and the Gnuboard session come from the PHP bridge (register mode).
+ * profile link. The sign-up points are given here (APP_POINTS_SIGNUP); HMS sync and the Gnuboard session come from the PHP bridge (register mode).
  */
 @Injectable()
 export class SocialRegisterService {
   private readonly log = new Logger(SocialRegisterService.name);
-  constructor(@Inject(DB) private readonly db: DbPool, private readonly mail: MailService) {}
+  constructor(@Inject(DB) private readonly db: DbPool, private readonly mail: MailService, private readonly points: PointsEarnService) {}
 
   async config(): Promise<Record<string, any>> {
     const [r] = (await this.db.query('SELECT cf_title, cf_register_level, cf_prohibit_email, cf_prohibit_id, cf_email_mb_super_admin, cf_admin_email FROM g5_config LIMIT 1')) as any;
@@ -84,7 +85,11 @@ export class SocialRegisterService {
            SELECT ?, ?, ?, ?, CURDATE(), ?, ?, ?, ?, NOW(), NOW(), NOW(), ?, ?, ?, 0, 0, CURDATE()
            FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM g5_member WHERE mb_id = ? OR mb_nick = ? OR LOWER(mb_email) = ?)`,
           [mbId, createHash(randomBytes(16).toString('hex')), input.name, nick, email, upd.mb_hp ?? '', upd.mb_birth ?? '', upd.mb_2 ?? '', input.ip, level, input.ip, mbId, nick, email])) as any;
-        if (Number(ins?.affectedRows) === 1) { this.adminMail(email, mbId, cfg).catch(() => undefined); return { ok: true, mbId }; }
+        if (Number(ins?.affectedRows) === 1) {
+          this.adminMail(email, mbId, cfg).catch(() => undefined);
+          await this.points.signedUp(mbId);
+          return { ok: true, mbId };
+        }
       }
       return { ok: false, error: 'failed' };
     } catch (e) {

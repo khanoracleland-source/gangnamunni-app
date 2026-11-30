@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { AdminScope } from '../admin-auth/admin.guard';
 import { DB_RW, RwConnection, RwDbProvider } from '../db/db.module';
+import { PointsAwardService } from '../points/points.award.service';
 import { BookingNotifyService } from './notify/booking-notify.service';
 import { BookingEvent } from './notify/notify.logic';
 import { BookingsRwBase, WriteActor } from './bookings.rw';
@@ -15,7 +16,7 @@ const hasDoctor = (r: { doctor_id?: unknown; doctor_name?: unknown }): boolean =
 export class BookingsWriteService extends BookingsRwBase {
   protected readonly log = new Logger('BookingsWrite');
 
-  constructor(@Inject(DB_RW) protected readonly rw: RwDbProvider, private readonly notify: BookingNotifyService) {
+  constructor(@Inject(DB_RW) protected readonly rw: RwDbProvider, private readonly notify: BookingNotifyService, private readonly points: PointsAwardService) {
     super();
   }
 
@@ -107,8 +108,9 @@ export class BookingsWriteService extends BookingsRwBase {
     };
     try {
       if (autoDoctor) await send('doctor_assigned', { doctorName });
-      // Points for a completed booking are not connected yet (ADMIN_BOOKINGS_POINTS is reserved for them).
-      if (action === 'complete' && process.env.ADMIN_BOOKINGS_POINTS === '1') this.log.warn(`booking #${id}: points are switched on but not connected; nothing awarded`);
+      // Points follow the status change (ADMIN_BOOKINGS_POINTS): a completed, paid booking earns; a cancelled one gives them back.
+      if (action === 'complete') await this.points.bookingCompleted(id);
+      else if (action === 'cancel') await this.points.bookingCancelled(id);
       const askToPay = action === 'confirm' ? await this.ensurePaymentOrder(id) : false;
       const event = EVENT_OF[status];
       if (event) await send(event);

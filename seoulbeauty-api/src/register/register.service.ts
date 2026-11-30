@@ -3,6 +3,7 @@ import { createHash as nodeSha } from 'crypto';
 import { createHash, escapeHtml, RateWindow } from '../password-lost/password-lost.logic';
 import { DB, DbConn, DbPool } from '../db/db.module';
 import { MailService } from '../mail/mail.service';
+import { PointsEarnService } from '../points/points.earn.service';
 import { isEmail } from '../account/account-security.logic';
 import { SessionBridgeService } from '../session-bridge/session-bridge.service';
 import { codeMail, makeNick, newCode, newMbId, NAME_RE, OtpStore, parseBirth, PASSWORD_RE, PHONE_RE, prohibitedMail } from './register.logic';
@@ -33,7 +34,7 @@ export class RegisterService {
   private readonly codeEmail = new RateWindow(3, 600_000);
   private readonly codeCooldown = new RateWindow(1, 60_000);
   private readonly submitIp = new RateWindow(20, 600_000);
-  constructor(@Inject(DB) private readonly db: DbPool, private readonly mail: MailService, private readonly bridge: SessionBridgeService) {}
+  constructor(@Inject(DB) private readonly db: DbPool, private readonly mail: MailService, private readonly bridge: SessionBridgeService, private readonly points: PointsEarnService) {}
 
   private async config(): Promise<Record<string, any>> {
     const [r] = (await this.db.query('SELECT cf_title, cf_register_level, cf_prohibit_email, cf_prohibit_id, cf_email_mb_member, cf_email_mb_super_admin, cf_admin_email FROM g5_config LIMIT 1')) as any;
@@ -86,10 +87,11 @@ export class RegisterService {
     if (password !== s(b.password2)) bad('비밀번호가 일치하지 않습니다.');
     if (phone && !PHONE_RE.test(phone)) bad('휴대폰 번호를 정확히 입력해주세요. (예: 01012345678)');
 
-    // HMS sync and the sign-up bonus run inside the PHP bridge: without it an account would be created half-set-up.
+    // HMS sync runs inside the PHP bridge: without it an account would be created half-set-up. The sign-up points are given here first (APP_POINTS_SIGNUP).
     if (!this.bridge.configured()) { this.log.error('SESSION_BRIDGE_SECRET is not set'); bad('지금은 회원가입을 처리할 수 없습니다. 잠시 후 다시 시도해주세요.', 503); }
     const mbId = await this.create(email, name, password, phone, birth, marketing, ip, cfg);
     this.otp.clear(email);
+    await this.points.signedUp(mbId);
     this.afterMails(email, mbId, cfg).catch(() => undefined);
     const minted = await this.bridge.mint(mbId, 'register', false, cookie, userAgent);
     return { success: true, loggedIn: minted.ok, cookies: minted.setCookies };

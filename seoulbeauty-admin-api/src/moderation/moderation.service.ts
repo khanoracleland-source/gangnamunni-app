@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { DB, Db, DB_RW, RwDb, RwDbProvider } from '../db/db.module';
+import { PointsAwardService } from '../points/points.award.service';
 import { hospitalOptionsQuery, toHospitalOption } from '../doctors/doctors.logic';
 import { canSee, num, Query, Scope, seesNothing, str } from '../hospitals/hospitals.logic';
 import {
@@ -14,7 +15,7 @@ type Row = Record<string, unknown>;
 export class ModerationService {
   private readonly log = new Logger('Moderation');
 
-  constructor(@Inject(DB) private readonly ro: Db, @Inject(DB_RW) private readonly rw: RwDbProvider) {}
+  constructor(@Inject(DB) private readonly ro: Db, @Inject(DB_RW) private readonly rw: RwDbProvider, private readonly points: PointsAwardService) {}
 
   private async rows(q: Query): Promise<Row[]> {
     const [rows] = (await this.ro.query(q.sql, q.values)) as any;
@@ -75,6 +76,7 @@ export class ModerationService {
   async decideReview(scope: Scope, id: number, decision: Decision, revision: string) {
     if (id <= 0 || seesNothing(scope)) throw new NotFoundException({ error: 'not_found' });
     const conn = await this.pool().getConnection();
+    let author = '';
     try {
       await conn.beginTransaction();
       const lock = lockReviewQuery(id);
@@ -94,6 +96,7 @@ export class ModerationService {
         await conn.rollback();
         throw new ConflictException({ error: 'changed' });
       }
+      author = str(row.user_id);
       const upd = decideReviewQuery(id, decision);
       await conn.query(upd.sql, upd.values);
       const recalc = recalcHospitalQuery(hospitalId);
@@ -109,6 +112,8 @@ export class ModerationService {
     } finally {
       conn.release();
     }
+    // After the decision is stored; the points never hold the decision back.
+    if (decision === 'approve') await this.points.reviewApproved(id, author);
     return { id, state: decision === 'approve' ? 'approved' : 'rejected' };
   }
 
@@ -259,10 +264,10 @@ export class ModerationService {
     });
   }
 
-  /** Deletes one review for good with everything that hangs on it, then refreshes the hospital's figures. Points are not touched here. */
+  /** Deletes one review for good with everything that hangs on it, then refreshes the hospital's figures. The points it earned are taken back afterwards. */
   async deleteReview(scope: Scope, id: number, revision: string) {
     if (id <= 0 || seesNothing(scope)) throw new NotFoundException({ error: 'not_found' });
-    return this.tx(async (conn) => {
+    const out = await this.tx(async (conn) => {
       const row = await this.lockedReview(conn, scope, id);
       if (reviewRevision(row) !== revision) throw new ConflictException({ error: 'changed' });
       await this.runSteps(conn, reviewDeleteSteps(id));
@@ -271,6 +276,8 @@ export class ModerationService {
       await this.recalc(conn, num(row.hospital_id));
       return { id };
     });
+    await this.points.reviewRemoved(id);
+    return out;
   }
 
   /** Same for a community post (whole-platform admins only; the controller enforces it). */
