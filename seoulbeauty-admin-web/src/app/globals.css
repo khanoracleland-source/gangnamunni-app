@@ -4890,3 +4890,24 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
 }
 .pt-sec { display: grid; gap: 16px; }
 .pt-sec--v2 { padding-top: 24px; border-top: 1px solid var(--line); }
+
+/* ---- points page: settings as plain rules ---- */
+.pt-grp--rules { display: grid; gap: 0; }
+.pt-grp--rules legend { margin-bottom: 4px; }
+.pt-rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 56px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pt-grp--rules .pt-rule:last-child { border-bottom: 0; }
+.pt-rule--master { padding-top: 0; }
+.pt-rule__text { display: grid; gap: 2px; min-width: 0; }
+.pt-rule__t { font-size: 14px; font-weight: 600; }
+.pt-rule__d { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.pt-rule__lock { color: var(--muted); font-size: 12px; font-weight: 600; }
+.pt-rule__ctl { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.pt-rule__val { display: inline-flex; align-items: center; gap: 8px; }
+.pt-rule__val .input { width: 128px; }
+.pt-unit { min-width: 28px; color: var(--muted); font-size: 13px; }
+@media (max-width: 639px) {
+  .pt-rule { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .pt-rule__ctl { justify-content: space-between; }
+  .pt-rule__val { flex: 1; }
+  .pt-rule__val .input { width: 100%; }
+}

@@ -3,28 +3,27 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Notice } from "../hospitals/parts";
 import { showUnitToast } from "../treatment-units/UnitToast";
-import {
-  BASIC_NUMBERS, BASIC_SWITCHES, HOLIDAYS_MAX, LOTS_SWITCHES, V2_GROUPS, V2_NUMBERS, V2_SWITCHES,
-  fetchPointsSettings, holidaysValid, percentValid, savePointsSettings, settingsErrorKey, wholeValid, type PointSettings,
-} from "@/lib/points";
+import { BASIC_SWITCHES, V2_SWITCHES, fetchPointsSettings, percentValid, savePointsSettings, settingsErrorKey, wholeValid, type PointSettings } from "@/lib/points";
 import { PHP_ADMIN_URL } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
-const label = (key: string): MessageKey => `pt.set.f.${key}` as MessageKey;
-type Form = { sw: Record<string, boolean>; num: Record<string, string>; holidays: string };
-const BASIC_NUM_KEYS: string[] = [...BASIC_NUMBERS, "booking_percent"];
+type Form = { sw: Record<string, boolean>; num: Record<string, string> };
+const NUM_BASIC = ["signup_point", "review_default_point", "booking_percent", "expire_days"] as const;
+const NUM_V2 = ["v2_point_use_min_pay", "v2_hold_ttl_minutes"] as const;
+const SW_V2 = ["v2_expire_job_enabled", "v2_point_use_enabled"] as const;
 
-function formOf(s: PointSettings, scope: "basic" | "v2"): Form {
-  const src = scope === "basic" ? s.basic : s.v2;
+function formOf(s: PointSettings): Form {
   const sw: Record<string, boolean> = {};
   const num: Record<string, string> = {};
-  for (const k of scope === "basic" ? BASIC_SWITCHES : V2_SWITCHES) sw[k] = src[k] === true;
-  for (const k of scope === "basic" ? BASIC_NUM_KEYS : V2_NUMBERS) num[k] = String(src[k] ?? "");
-  return { sw, num, holidays: typeof src.v2_holidays === "string" ? src.v2_holidays : "" };
+  for (const k of BASIC_SWITCHES) sw[k] = s.basic[k] === true;
+  for (const k of SW_V2) sw[k] = s.v2[k] === true;
+  for (const k of NUM_BASIC) num[k] = String(s.basic[k] ?? "");
+  for (const k of NUM_V2) num[k] = String(s.v2[k] ?? "");
+  return { sw, num };
 }
 
-/** One settings form: the basic rules first, the v2 policy below it, one save button. `canWrite` is false while the server's write switch is off. */
+/** The settings as a few plain rules: when a member gets points, when they run out, and paying with them. */
 export default function SettingsPanel({ canWrite }: { canWrite: boolean }) {
   const t = useT();
   const [data, setData] = useState<PointSettings | null>(null);
@@ -57,70 +56,56 @@ export default function SettingsPanel({ canWrite }: { canWrite: boolean }) {
   );
 }
 
-function Switch({ id, on, locked, disabled, onChange, children }: { id: string; on: boolean; locked?: boolean; disabled: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+function Switch({ labelledBy, on, locked, disabled, onChange }: { labelledBy: string; on: boolean; locked?: boolean; disabled: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="pt-sw">
-      <span id={id} className="pt-sw__l">{children}</span>
-      <button type="button" role="switch" className="switch" aria-labelledby={id} aria-checked={on} aria-disabled={disabled || locked || undefined} onClick={() => { if (!disabled && !locked) onChange(!on); }}>
-        <span className="switch__thumb" aria-hidden="true" />
-      </button>
-    </div>
+    <button type="button" role="switch" className="switch" aria-labelledby={labelledBy} aria-checked={on} aria-disabled={disabled || locked || undefined} onClick={() => { if (!disabled && !locked) onChange(!on); }}>
+      <span className="switch__thumb" aria-hidden="true" />
+    </button>
   );
 }
 
 function SettingsForm({ data, canWrite, onSaved }: { data: PointSettings; canWrite: boolean; onSaved: (s: PointSettings) => void }) {
   const t = useT();
   const uid = useId();
-  const [basic, setBasic] = useState<Form>(() => formOf(data, "basic"));
-  const [v2, setV2] = useState<Form>(() => formOf(data, "v2"));
+  const [form, setForm] = useState<Form>(() => formOf(data));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bad, setBad] = useState<string[]>([]);
   const v2Open = canWrite && data.v2Schema;
-  const lockLots = !data.lotsReady;
-  const wrong = new Set(bad);
+  const lockReason = !data.v2Schema ? t("pt.set.lock.schema") : !data.lotsReady ? t("pt.set.v2.lotsLocked") : "";
+  const lots = data.v2Schema && data.lotsReady;
   const disabled = busy || !canWrite;
-  const clear = (k: string) => { if (bad.length) setBad((b) => b.filter((x) => x !== k)); };
+  const wrong = new Set(bad);
 
-  const invalid = (): string[] => {
-    const list = BASIC_NUM_KEYS.filter((k) => !(k === "booking_percent" ? percentValid : wholeValid)(basic.num[k] ?? ""));
-    if (v2Open) {
-      list.push(...V2_NUMBERS.filter((k) => !wholeValid(v2.num[k] ?? "")));
-      if (!holidaysValid(v2.holidays)) list.push("v2_holidays");
-    }
-    return list;
-  };
+  const setSw = (k: string, v: boolean) => setForm((f) => ({ ...f, sw: { ...f.sw, [k]: v } }));
+  const setNum = (k: string, v: string) => { setForm((f) => ({ ...f, num: { ...f.num, [k]: v } })); if (bad.length) setBad((b) => b.filter((x) => x !== k)); };
 
   const save = async () => {
     if (busy || !canWrite) return;
-    const list = invalid();
+    const list: string[] = NUM_BASIC.filter((k) => !(k === "booking_percent" ? percentValid : wholeValid)(form.num[k] ?? ""));
+    if (v2Open) list.push(...NUM_V2.filter((k) => !wholeValid(form.num[k] ?? "")));
     if (list.length) { setBad(list); setError(t("pt.set.err.invalid")); return; }
     setBusy(true);
     setError(null);
     setBad([]);
-    const basicBody: Record<string, unknown> = {};
-    for (const k of BASIC_SWITCHES) basicBody[k] = basic.sw[k] === true;
-    for (const k of BASIC_NUM_KEYS) basicBody[k] = Number(basic.num[k].trim());
-    const first = await savePointsSettings("basic", basicBody);
+    const basic: Record<string, unknown> = {};
+    for (const k of BASIC_SWITCHES) basic[k] = form.sw[k] === true;
+    for (const k of NUM_BASIC) basic[k] = Number(form.num[k].trim());
+    const first = await savePointsSettings("basic", basic);
     if (!first.ok && first.status === 401) { window.location.assign(PHP_ADMIN_URL); return; }
-    if (!first.ok) {
-      setBusy(false);
-      setBad(Object.keys(first.fields));
-      setError(t(settingsErrorKey(first)));
-      return;
-    }
+    if (!first.ok) { setBusy(false); setBad(Object.keys(first.fields)); setError(t(settingsErrorKey(first))); return; }
     let latest = first.data;
     if (v2Open) {
-      const v2Body: Record<string, unknown> = {};
-      for (const k of V2_SWITCHES) v2Body[k] = lockLots && LOTS_SWITCHES.includes(k) ? false : v2.sw[k] === true;
-      for (const k of V2_NUMBERS) v2Body[k] = Number(v2.num[k].trim());
-      v2Body.v2_holidays = v2.holidays.trim();
-      const second = await savePointsSettings("v2", v2Body);
+      // The v2 rules this screen does not show keep the value they have now.
+      const v2: Record<string, unknown> = {};
+      for (const k of V2_SWITCHES) v2[k] = (SW_V2 as readonly string[]).includes(k) ? lots && form.sw[k] === true : data.v2[k] === true;
+      for (const k of NUM_V2) v2[k] = Number(form.num[k].trim());
+      v2.v2_holidays = typeof data.v2.v2_holidays === "string" ? data.v2.v2_holidays : "";
+      const second = await savePointsSettings("v2", v2);
       if (!second.ok && second.status === 401) { window.location.assign(PHP_ADMIN_URL); return; }
       if (!second.ok) {
-        // The basic part is already stored; keep what was typed in the v2 part.
+        // The first part is already stored.
         setBusy(false);
-        setBasic(formOf(latest, "basic"));
         setBad(Object.keys(second.fields));
         setError(t(settingsErrorKey(second)));
         return;
@@ -129,14 +114,12 @@ function SettingsForm({ data, canWrite, onSaved }: { data: PointSettings; canWri
     }
     setBusy(false);
     onSaved(latest);
-    setBasic(formOf(latest, "basic"));
-    if (v2Open) setV2(formOf(latest, "v2"));
+    setForm(formOf(latest));
     showUnitToast({ tone: "ok", message: t("pt.set.saved"), closeLabel: t("mb.d.close") });
   };
 
-  const field = (form: Form, setForm: (f: Form) => void, k: string, hint?: string) => (
-    <label className="mb-fld pt-set-fld" key={k}>
-      <span className="mb-fld__l">{t(label(k))}</span>
+  const input = (k: string, unit: MessageKey, off: boolean) => (
+    <span className="pt-rule__val">
       <input
         className="input pt-num"
         type="text"
@@ -144,58 +127,59 @@ function SettingsForm({ data, canWrite, onSaved }: { data: PointSettings; canWri
         autoComplete="off"
         maxLength={k === "booking_percent" ? 5 : 9}
         value={form.num[k] ?? ""}
-        onChange={(e) => { setForm({ ...form, num: { ...form.num, [k]: e.target.value } }); clear(k); }}
-        disabled={k.startsWith("v2_") ? disabled || !v2Open : disabled}
+        onChange={(e) => setNum(k, e.target.value)}
+        disabled={disabled || off}
         aria-invalid={wrong.has(k) || undefined}
+        aria-labelledby={`${uid}-${k}`}
       />
-      {hint ? <span className="mb-fld__h">{hint}</span> : null}
-    </label>
+      <span className="pt-unit" aria-hidden="true">{t(unit)}</span>
+    </span>
   );
+
+  /** One rule: a title and a sentence on the left, the on/off switch and the number on the right. */
+  const rule = (o: { key: string; title: MessageKey; desc: MessageKey; sw?: string; num?: { k: string; unit: MessageKey }; locked?: boolean; note?: string }) => {
+    return (
+      <div className="pt-rule" key={o.key}>
+        <div className="pt-rule__text">
+          <span className="pt-rule__t" id={`${uid}-${o.num?.k ?? o.sw ?? o.key}`}>{t(o.title)}</span>
+          <span className="pt-rule__d">{t(o.desc)}</span>
+          {o.locked && o.note ? <span className="pt-rule__lock">{o.note}</span> : null}
+        </div>
+        <div className="pt-rule__ctl">
+          {o.num ? input(o.num.k, o.num.unit, o.locked === true || (o.sw !== undefined && !form.sw[o.sw])) : null}
+          {o.sw ? <Switch labelledBy={`${uid}-${o.num?.k ?? o.sw}`} on={o.locked ? false : form.sw[o.sw] === true} locked={o.locked} disabled={disabled} onChange={(v) => setSw(o.sw as string, v)} /> : null}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <section className="card pt-set" aria-label={t("pt.tab.settings")}>
-      <div className="pt-sec">
-        <header className="pt-set__head">
-          <h2 id={`${uid}-b`}>{t("pt.set.basic.title")}</h2>
-          <p className="muted">{t("pt.set.basic.desc")}</p>
-        </header>
-        <div className="pt-sws">
-          {BASIC_SWITCHES.map((k) => (
-            <Switch key={k} id={`${uid}-${k}`} on={basic.sw[k] === true} disabled={disabled} onChange={(v) => setBasic({ ...basic, sw: { ...basic.sw, [k]: v } })}>{t(label(k))}</Switch>
-          ))}
+      <div className="pt-rule pt-rule--master">
+        <div className="pt-rule__text">
+          <span className="pt-rule__t" id={`${uid}-enabled`}>{t("pt.set.master.title")}</span>
+          <span className="pt-rule__d">{t("pt.set.master.desc")}</span>
         </div>
-        <div className="pt-grid">{BASIC_NUM_KEYS.map((k) => field(basic, setBasic, k, k === "expire_days" ? t("pt.set.zeroHint") : undefined))}</div>
+        <div className="pt-rule__ctl"><Switch labelledBy={`${uid}-enabled`} on={form.sw.enabled === true} disabled={disabled} onChange={(v) => setSw("enabled", v)} /></div>
       </div>
+      {form.sw.enabled === true ? null : <Notice tone="warn" icon="alert">{t("pt.set.master.off")}</Notice>}
 
-      <div className="pt-sec pt-sec--v2">
-        <header className="pt-set__head">
-          <h2 id={`${uid}-v`}>{t("pt.set.v2.title")}</h2>
-          <p className="muted">{t("pt.set.v2.desc")}</p>
-        </header>
-        {data.v2Schema ? null : <Notice tone="warn" icon="alert">{t("pt.set.v2.notReady")}</Notice>}
-        <div className="pt-sws">
-          {V2_SWITCHES.map((k) => {
-            const locked = lockLots && LOTS_SWITCHES.includes(k);
-            return (
-              <Switch key={k} id={`${uid}-${k}`} on={locked ? false : v2.sw[k] === true} locked={locked || !data.v2Schema} disabled={disabled} onChange={(v) => setV2({ ...v2, sw: { ...v2.sw, [k]: v } })}>
-                {t(label(k))}
-                {locked ? <span className="mb-fld__h">{t("pt.set.v2.lotsLocked")}</span> : null}
-              </Switch>
-            );
-          })}
-        </div>
-        {V2_GROUPS.map((g) => (
-          <fieldset className="pt-grp" key={g.id}>
-            <legend>{t(`pt.set.g.${g.id}` as MessageKey)}</legend>
-            <div className="pt-grid">{g.keys.map((k) => field(v2, setV2, k, k === "v2_expire_days" ? t("pt.set.zeroHint") : undefined))}</div>
-          </fieldset>
-        ))}
-        <label className="mb-fld">
-          <span className="mb-fld__l">{t("pt.set.holidays")}</span>
-          <input className="input" type="text" autoComplete="off" spellCheck={false} maxLength={HOLIDAYS_MAX} value={v2.holidays} placeholder="2026-12-25,2027-01-01" onChange={(e) => { setV2({ ...v2, holidays: e.target.value }); clear("v2_holidays"); }} disabled={disabled || !v2Open} aria-invalid={wrong.has("v2_holidays") || undefined} />
-          <span className="mb-fld__h">{t("pt.set.holidaysHint")}</span>
-        </label>
-      </div>
+      <Group title={t("pt.set.sec.earn")}>
+        {rule({ key: "signup", title: "pt.set.r.signup", desc: "pt.set.r.signup.d", sw: "signup_enabled", num: { k: "signup_point", unit: "pt.set.u.p" } })}
+        {rule({ key: "review", title: "pt.set.r.review", desc: "pt.set.r.review.d", sw: "review_enabled", num: { k: "review_default_point", unit: "pt.set.u.p" } })}
+        {rule({ key: "booking", title: "pt.set.r.booking", desc: "pt.set.r.booking.d", sw: "booking_enabled", num: { k: "booking_percent", unit: "pt.set.u.pct" } })}
+      </Group>
+
+      <Group title={t("pt.set.sec.expire")}>
+        {rule({ key: "days", title: "pt.set.r.days", desc: "pt.set.r.days.d", num: { k: "expire_days", unit: "pt.set.u.day" } })}
+        {rule({ key: "job", title: "pt.set.r.job", desc: "pt.set.r.job.d", sw: "v2_expire_job_enabled", locked: !lots, note: lockReason })}
+      </Group>
+
+      <Group title={t("pt.set.sec.use")}>
+        {rule({ key: "use", title: "pt.set.r.use", desc: "pt.set.r.use.d", sw: "v2_point_use_enabled", locked: !lots, note: lockReason })}
+        {rule({ key: "min", title: "pt.set.r.min", desc: "pt.set.r.min.d", num: { k: "v2_point_use_min_pay", unit: "pt.set.u.won" }, locked: !v2Open })}
+        {rule({ key: "ttl", title: "pt.set.r.ttl", desc: "pt.set.r.ttl.d", num: { k: "v2_hold_ttl_minutes", unit: "pt.set.u.min" }, locked: !v2Open })}
+      </Group>
 
       {error ? <div className="dialog__err" role="alert"><Notice tone="warn" icon="alert">{error}</Notice></div> : null}
       {canWrite ? (
@@ -204,5 +188,14 @@ function SettingsForm({ data, canWrite, onSaved }: { data: PointSettings; canWri
         </div>
       ) : null}
     </section>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="pt-grp pt-grp--rules">
+      <legend>{title}</legend>
+      {children}
+    </fieldset>
   );
 }
