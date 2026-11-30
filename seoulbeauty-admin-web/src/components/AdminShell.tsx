@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import AlertBell from "./alerts/AlertBell";
 import Icon from "./Icon";
 import LangSelect from "./LangSelect";
@@ -13,6 +13,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/locale";
 import { buildMenu, FAVORITES_GROUP_KEY, withFavorites, homeRoute, isActiveRoute, type MenuItem } from "@/lib/menu";
 import { useMenuFavorites } from "@/lib/useMenuFavorites";
+import { showUnitToast } from "./treatment-units/UnitToast";
 import { getServerTheme, getTheme, setTheme, subscribeTheme } from "@/lib/theme";
 
 const subscribeNever = () => () => {};
@@ -130,7 +131,17 @@ export default function AdminShell({ admin, features = null, title, description,
   const roleLabel = admin ? (roleKey ? t(roleKey) : admin.role) : "";
   const scope = admin ? admin.scope : null;
   // Until the signed-in admin is known (loading, 401/403/error screens) no page group is drawn: the role decides which ones may be shown.
-  const fav = useMenuFavorites(admin !== null && features?.menuFavorites === true);
+  // A star the server did not take: the page is already back where it was, a toast says so and offers the same try again.
+  const lastStar = useRef<{ key: string; at: number } | null>(null);
+  const onStarFail = useCallback((key: string, retry: () => void) => {
+    showUnitToast({
+      tone: "error",
+      message: t("menu.star.failed"),
+      closeLabel: t("m.close"),
+      action: { label: t("menu.star.retry"), onClick: () => { lastStar.current = { key, at: Date.now() }; retry(); } },
+    });
+  }, [t]);
+  const fav = useMenuFavorites(admin !== null && features?.menuFavorites === true, onStarFail);
   const menu = useMemo(() => {
     if (!admin) return [];
     const base = buildMenu(features, scope);
@@ -141,7 +152,6 @@ export default function AdminShell({ admin, features = null, title, description,
   // The first page group (not the stars) starts open.
   const firstGroup = menu.findIndex((g) => g.key !== FAVORITES_GROUP_KEY);
   // A starred page moves to another list and its button is built again: the keyboard focus goes back to it (for a moment after the press only).
-  const lastStar = useRef<{ key: string; at: number } | null>(null);
   useLayoutEffect(() => {
     const last = lastStar.current;
     if (!last || Date.now() - last.at > 4000) return;
@@ -168,12 +178,6 @@ export default function AdminShell({ admin, features = null, title, description,
       </button>
     );
   };
-  const starError = (item: MenuItem) => fav.failed === item.key ? (
-    <p className="nav-star-err" role="alert">
-      <span>{t("menu.star.failed")}</span>
-      <button type="button" onClick={() => { lastStar.current = { key: item.key, at: Date.now() }; fav.toggle(item.key); }}>{t("menu.star.retry")}</button>
-    </p>
-  ) : null;
   const renderItem = (item: MenuItem) => {
     const label = item.label[locale];
     const star = starButton(item, label);
@@ -190,7 +194,6 @@ export default function AdminShell({ admin, features = null, title, description,
               ) : null}
             </Link>
           </div>
-          {starError(item)}
         </li>
       );
     }
@@ -203,7 +206,6 @@ export default function AdminShell({ admin, features = null, title, description,
             <span className="tag">{t("menu.legacy")}</span>
           </a>
         </div>
-        {starError(item)}
       </li>
     );
   };

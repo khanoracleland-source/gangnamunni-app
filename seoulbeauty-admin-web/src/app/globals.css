@@ -432,9 +432,6 @@ button, select { font: inherit; color: inherit; }
   .nav-star.is-pending { animation: nav-star-wait 700ms var(--ease) infinite alternate; }
 }
 @keyframes nav-star-wait { from { opacity: 0.35; } to { opacity: 0.7; } }
-/* A change the server did not take: the star is back where it was and this line says so. */
-.nav-star-err { display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 14px 6px 18px; background: var(--down-bg); color: var(--down); font-size: 12px; line-height: 1.4; }
-.nav-star-err button { margin-left: auto; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 /* "주요 메뉴": always open, not a toggle - a gold star, the name and how many pages are starred. */
 .nav-fav__head { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 18px 6px; color: var(--rail-ink); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
 .nav-fav__icon { color: var(--star); }
@@ -1032,7 +1029,6 @@ html[data-theme="dark"] .dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   .nav-group summary { min-height: 44px; }
   .nav-item, .nav-row { min-height: 44px; }
   .nav-star { width: 44px; height: 44px; margin-left: 0; }
-  .nav-star-err button { min-height: 44px; }
   .seg button { min-height: 44px; }
   .ibtn { min-width: 44px; height: 44px; }
   .txtbtn { min-height: 44px; }
