@@ -22,6 +22,7 @@
     "@nestjs/throttler": "^6.7.1",
     "bcryptjs": "^3.0.3",
     "mysql2": "^3.11.0",
+    "nodemailer": "^10.6.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -30,6 +31,7 @@
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^6.0.2",
     "jest": "^30.5.2",
     "supertest": "^7.0.0",

@@ -38,7 +38,7 @@ export class AdminLoginService {
   }
 
   /** The same lookup order as the PHP admin: login id, e-mail, then the member whose id or e-mail it is. Only active accounts. */
-  private async find(login: string): Promise<Row | null> {
+  async find(login: string): Promise<Row | null> {
     const pool = this.pool();
     const byUsername = rowsOf(await pool.query(`SELECT ${ADMIN_COLUMNS} FROM gangnamunni_admins WHERE username = ? AND is_active = 1 LIMIT 1`, [login]))[0];
     if (byUsername) return byUsername;
