@@ -37,3 +37,6 @@ export function loginUrl(): string {
   if (typeof window === "undefined" || window.location.pathname.startsWith(LOGIN_PATH)) return LOGIN_PATH;
   return `${LOGIN_PATH}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 }
+
+/** Build-time switch: 1 = the login page offers "forgot password" (the e-mail code flow; the server needs ADMIN_NEST_RESET=1 too). */
+export const NEST_RESET_ON = process.env.NEXT_PUBLIC_ADMIN_NEST_RESET === "1";

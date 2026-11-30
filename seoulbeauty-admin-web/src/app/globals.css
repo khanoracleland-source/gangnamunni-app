@@ -4944,3 +4944,13 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
   .login { align-items: start; padding-top: 64px; }
   .login__card { padding: 24px 20px 20px; }
 }
+.login__logo { display: flex; justify-content: center; margin-bottom: 12px; }
+.login__logo img { border-radius: 12px; }
+.login__brand img { margin-bottom: 0; }
+.login__full { width: 100%; min-height: 44px; }
+.login__links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.login__link { min-height: 44px; padding: 0 4px; background: none; border: 0; border-radius: var(--r-sm); color: var(--accent-text); font-size: 14px; cursor: pointer; }
+.login__link:hover:not(:disabled) { text-decoration: underline; }
+.login__link:disabled { color: var(--muted); cursor: default; }
+.login__link:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus); }
+.login__code { font-variant-numeric: tabular-nums; letter-spacing: 6px; text-align: center; font-size: 22px; }

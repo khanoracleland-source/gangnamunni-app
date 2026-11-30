@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Icon from "./Icon";
 import LangSelect from "./LangSelect";
+import ResetFlow from "./ResetFlow";
 import { isSignedIn, signIn } from "@/lib/auth";
-import { BASE_PATH } from "@/lib/config";
+import { BASE_PATH, NEST_RESET_ON } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
@@ -15,6 +16,7 @@ export default function LoginPage({ next, justSignedOut }: { next: string; justS
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"login" | "reset">("login");
   const [checking, setChecking] = useState(!justSignedOut);
   const [error, setError] = useState<{ key: MessageKey; minutes?: number } | null>(null);
   const userRef = useRef<HTMLInputElement>(null);
@@ -64,9 +66,12 @@ export default function LoginPage({ next, justSignedOut }: { next: string; justS
     <main className="login">
       <div className="login__lang"><LangSelect /></div>
       <section className="login__card" aria-labelledby="login-title" aria-busy={checking || busy}>
-        <div className="login__brand">
+        <div className="login__logo">
           {/* eslint-disable-next-line @next/next/no-img-element -- fixed 56px static file, no optimizer needed */}
           <img src={`${BASE_PATH}/seoul_beauty_logo.png`} width={56} height={56} alt="서울미녀" />
+        </div>
+        {view === "reset" ? <ResetFlow initialId={username.trim()} onBack={() => { setView("login"); setError(null); }} /> : (<>
+        <div className="login__brand">
           <h1 id="login-title">{t("login.title")}</h1>
           <p>{justSignedOut ? t("login.signedOut") : t("login.subtitle")}</p>
         </div>
@@ -121,7 +126,9 @@ export default function LoginPage({ next, justSignedOut }: { next: string; justS
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy ? t("login.busy") : t("login.submit")}
           </button>
+          {NEST_RESET_ON ? <div className="login__links"><button type="button" className="login__link" onClick={() => setView("reset")} disabled={busy}>{t("login.forgot")}</button></div> : null}
         </form>
+        </>)}
       </section>
     </main>
   );

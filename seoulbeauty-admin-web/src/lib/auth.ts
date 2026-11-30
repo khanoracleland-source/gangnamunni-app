@@ -63,3 +63,44 @@ export function safeNext(raw: string | undefined): string {
   if (raw.startsWith(`${BASE_PATH}/login`)) return home;
   return raw;
 }
+
+export type ResetFail = "invalid" | "blocked" | "unavailable" | "network";
+export type ResetFailure = { ok: false; reason: ResetFail | "code" | "ticket" | "password" };
+export type ResetResult = { ok: true } | ResetFailure;
+
+async function postReset(path: string, body: unknown): Promise<{ status: number; json: Record<string, unknown> | null }> {
+  try {
+    const res = await fetch(`${BASE_PATH}/api/v1/auth/reset/${path}`, { method: "POST", credentials: "same-origin", cache: "no-store", headers: HEADERS, body: JSON.stringify(body) });
+    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    return { status: res.status, json: json && typeof json === "object" ? json : null };
+  } catch {
+    return { status: 0, json: null };
+  }
+}
+
+function resetFailure(status: number, json: Record<string, unknown> | null): ResetFailure {
+  if (status === 0) return { ok: false, reason: "network" };
+  if (status === 429) return { ok: false, reason: "blocked" };
+  const code = json?.error;
+  if (status === 400) return { ok: false, reason: code === "invalid_code" ? "code" : code === "invalid_ticket" ? "ticket" : code === "invalid_password" ? "password" : "invalid" };
+  return { ok: false, reason: "unavailable" };
+}
+
+/** Asks for a code to be mailed. The answer is the same whether or not the account exists. */
+export async function resetRequest(username: string): Promise<ResetResult> {
+  const r = await postReset("request", { username });
+  return r.status === 200 ? { ok: true } : resetFailure(r.status, r.json);
+}
+
+/** Checks the code; on success the ticket for the new-password step. */
+export async function resetVerify(username: string, code: string): Promise<{ ok: true; ticket: string } | ResetFailure> {
+  const r = await postReset("verify", { username, code });
+  const ticket = r.json?.ticket;
+  if (r.status === 200 && typeof ticket === "string") return { ok: true, ticket };
+  return resetFailure(r.status, r.json);
+}
+
+export async function resetConfirm(ticket: string, password: string): Promise<ResetResult> {
+  const r = await postReset("confirm", { ticket, password });
+  return r.status === 200 ? { ok: true } : resetFailure(r.status, r.json);
+}
