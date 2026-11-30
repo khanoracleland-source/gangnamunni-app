@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { DB_RW, RwDbProvider } from '../db/db.module';
 import type { AdminUser } from './admin-session.service';
@@ -29,10 +29,10 @@ export class AdminLoginService {
   private readonly log = new Logger('AdminLogin');
   private readonly limiter = new LoginLimiter();
 
-  constructor(@Inject(DB_RW) private readonly rw: RwDbProvider, private readonly sessions: NestSessionStore) {}
+  constructor(private readonly sessions: NestSessionStore, @Optional() @Inject(DB_RW) private readonly rw?: RwDbProvider) {}
 
   private pool() {
-    const pool = this.rw.get();
+    const pool = this.rw?.get();
     if (!pool) throw new ServiceUnavailableException({ error: 'session_unavailable' });
     return pool;
   }

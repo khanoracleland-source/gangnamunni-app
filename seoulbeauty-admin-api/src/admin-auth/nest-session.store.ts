@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DB_RW, RwDbProvider } from '../db/db.module';
 import type { AdminUser } from './admin-session.service';
 import { absoluteSeconds, hashToken, idleSeconds, newToken } from './nest-session';
@@ -27,10 +27,10 @@ export class NestSessionStore {
   private readonly log = new Logger('NestSession');
   private readonly cache = new Map<string, { at: number; admin: AdminUser }>();
 
-  constructor(@Inject(DB_RW) private readonly rw: RwDbProvider) {}
+  constructor(@Optional() @Inject(DB_RW) private readonly rw?: RwDbProvider) {}
 
   private pool() {
-    const pool = this.rw.get();
+    const pool = this.rw?.get();
     if (!pool) {
       this.log.warn('write pool not configured (DB_RW_USER is empty)');
       throw new ServiceUnavailableException({ error: 'session_unavailable' });
