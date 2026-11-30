@@ -4824,7 +4824,7 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
   .pt-table--top .c-rank { width: 72px; } .pt-table--top .c-member { width: auto; } .pt-table--top .c-balance { width: 140px; } .pt-table--top .c-tx { width: 100px; }
   .pt-table th, .pt-table td { min-height: 40px; padding: 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 20px; }
   .pt-table td.pt-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pt-table th { position: sticky; top: var(--topbar-h); z-index: 1; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
+  .pt-table th { background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
   .pt-table .is-num { text-align: right; }
   .pt-table tbody tr:hover { background: var(--surface-2); }
   .pt-reason { word-break: keep-all; overflow-wrap: anywhere; }
