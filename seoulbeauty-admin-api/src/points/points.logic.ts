@@ -188,14 +188,14 @@ export const settingsQuery = (): Query => ({ sql: 'SELECT skey, sval FROM gangna
 
 export const ledgerCountQuery = (): Query => ({ sql: 'SELECT COUNT(*) AS cnt FROM gangnamunni_points', values: [] });
 export const ledgerListQuery = (p: Paging): Query => ({
-  sql: `SELECT p.id, p.member_id, m.mb_id, p.type, p.amount, p.balance, p.reason, p.created_at
+  sql: `SELECT p.id, p.member_id, m.mb_id, m.mb_nick, m.mb_email, p.type, p.amount, p.balance, p.reason, p.created_at
         FROM gangnamunni_points p LEFT JOIN g5_member m ON m.mb_no = p.member_id ORDER BY p.created_at DESC, p.id DESC LIMIT ?, ?`,
   values: [offsetOf(p), p.perPage],
 });
 
 /** Balance of each member = the balance column of the member's last ledger row. */
 export const topQuery = (limit: number): Query => ({
-  sql: `SELECT p.member_id, m.mb_id, p.balance, c.tx_count
+  sql: `SELECT p.member_id, m.mb_id, m.mb_nick, m.mb_email, p.balance, c.tx_count
         FROM gangnamunni_points p
         JOIN (SELECT member_id, MAX(id) AS mid, COUNT(*) AS tx_count FROM gangnamunni_points GROUP BY member_id) c ON c.member_id = p.member_id AND c.mid = p.id
         LEFT JOIN g5_member m ON m.mb_no = p.member_id ORDER BY p.balance DESC, p.member_id LIMIT ?`,
@@ -215,8 +215,9 @@ export const grantCountQuery = (member: string): Query => {
 export const grantListQuery = (member: string, p: Paging): Query => {
   const w = auditWhere(member);
   return {
-    sql: `SELECT id, admin_id, admin_username, admin_role, member_no, member_id, direction, amount, reason, balance_before, balance_after, point_id, created_at
-          FROM gangnamunni_point_admin_audit WHERE ${w.sql} ORDER BY created_at DESC, id DESC LIMIT ?, ?`,
+    sql: `SELECT a.id, a.admin_id, a.admin_username, a.admin_role, a.member_no, a.member_id, m.mb_nick, m.mb_email, a.direction, a.amount, a.reason, a.balance_before, a.balance_after, a.point_id, a.created_at
+          FROM gangnamunni_point_admin_audit a LEFT JOIN g5_member m ON m.mb_no = a.member_no
+          WHERE ${w.sql.replace(/\bmember_no\b/g, 'a.member_no').replace(/\bmember_id\b/g, 'a.member_id')} ORDER BY a.created_at DESC, a.id DESC LIMIT ?, ?`,
     values: [...w.values, offsetOf(p), p.perPage],
   };
 };
@@ -226,14 +227,14 @@ export const isCredit = (type: string): boolean => CREDIT.includes(type);
 
 export const buildLedger = (p: Paging, total: number, rows: Record<string, unknown>[]) =>
   pageOf(p, total, rows.map((r) => ({
-    id: num(r.id), memberNo: num(r.member_id), memberId: str(r.mb_id), type: str(r.type), direction: isCredit(str(r.type)) ? 'in' : 'out',
+    id: num(r.id), memberNo: num(r.member_id), memberId: str(r.mb_id), nick: str(r.mb_nick), email: str(r.mb_email), type: str(r.type), direction: isCredit(str(r.type)) ? 'in' : 'out',
     amount: num(r.amount), balance: num(r.balance), reason: str(r.reason), createdAt: str(r.created_at),
   })));
 export const buildTop = (rows: Record<string, unknown>[]) =>
-  rows.map((r) => ({ memberNo: num(r.member_id), memberId: str(r.mb_id), balance: num(r.balance), txCount: num(r.tx_count) }));
+  rows.map((r) => ({ memberNo: num(r.member_id), memberId: str(r.mb_id), nick: str(r.mb_nick), email: str(r.mb_email), balance: num(r.balance), txCount: num(r.tx_count) }));
 export const buildGrants = (p: Paging, total: number, rows: Record<string, unknown>[]) =>
   pageOf(p, total, rows.map((r) => ({
-    id: num(r.id), adminId: num(r.admin_id), adminUsername: str(r.admin_username), adminRole: str(r.admin_role), memberNo: num(r.member_no), memberId: str(r.member_id),
+    id: num(r.id), adminId: num(r.admin_id), adminUsername: str(r.admin_username), adminRole: str(r.admin_role), memberNo: num(r.member_no), memberId: str(r.member_id), nick: str(r.mb_nick), email: str(r.mb_email),
     direction: str(r.direction), amount: num(r.amount), reason: str(r.reason), balanceBefore: num(r.balance_before), balanceAfter: num(r.balance_after),
     pointId: r.point_id === null || r.point_id === undefined ? null : num(r.point_id), createdAt: str(r.created_at),
   })));

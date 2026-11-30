@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
-import { fetchPointsGrants, fetchPointsLedger, fetchPointsTop, memberLabel, signedAmount, typeKey, type GrantEntry, type PointEntry, type PointsPage, type TopEntry } from "@/lib/points";
+import { fetchPointsGrants, fetchPointsLedger, fetchPointsTop, memberLabel, memberTitle, signedAmount, typeKey, type GrantEntry, type MemberRef, type PointEntry, type PointsPage, type TopEntry } from "@/lib/points";
 import { type ApiResult } from "@/lib/api";
 import { pageButtons } from "@/lib/bookings";
 import { PHP_ADMIN_URL } from "@/lib/config";
@@ -89,6 +89,16 @@ function Frame({ failed, retry, children }: { failed: boolean; retry: () => void
 }
 
 /** The ledger, newest first: a table from 900px, cards below. */
+/** A member in a list: the nickname (else the login id) with the member number, and the e-mail under it. */
+function Who({ m }: { m: MemberRef }) {
+  return (
+    <span className="pt-who">
+      <span className="pt-who-name">{memberLabel(m)} <span className="muted">#{m.memberNo}</span></span>
+      {m.email !== "" && <span className="pt-who-mail muted">{m.email}</span>}
+    </span>
+  );
+}
+
 export function LedgerPanel() {
   const t = useT();
   const s = useLoad<PointsPage<PointEntry>>(fetchPointsLedger);
@@ -112,7 +122,7 @@ export function LedgerPanel() {
               {d.items.map((e) => (
                 <tr key={e.id}>
                   <td className="muted">{e.id}</td>
-                  <td className="pt-ell" title={`${memberLabel(e.memberId, e.memberNo)} (#${e.memberNo})`}>{memberLabel(e.memberId, e.memberNo)} <span className="muted">#{e.memberNo}</span></td>
+                  <td className="pt-ell" title={memberTitle(e)}><Who m={e} /></td>
                   <td><TypeBadge type={e.type} direction={e.direction} /></td>
                   <td className={e.direction === "in" ? "is-num pt-amt is-in" : "is-num pt-amt is-out"}>{signedAmount(e)}</td>
                   <td className="is-num">{formatNumber(e.balance)} P</td>
@@ -128,7 +138,7 @@ export function LedgerPanel() {
             <li key={e.id} style={{ "--i": i } as CSSProperties}>
               <article className="pt-card">
                 <div className="pt-card__top">
-                  <b className="pt-ell">{memberLabel(e.memberId, e.memberNo)} <span className="muted">#{e.memberNo}</span></b>
+                  <b className="pt-ell"><Who m={e} /></b>
                   <span className={e.direction === "in" ? "pt-amt is-in" : "pt-amt is-out"}>{signedAmount(e)}</span>
                 </div>
                 <TypeBadge type={e.type} direction={e.direction} />
@@ -164,7 +174,7 @@ export function TopPanel() {
               {items.map((u, i) => (
                 <tr key={u.memberNo}>
                   <td className="muted">{i + 1}</td>
-                  <td className="pt-ell">{memberLabel(u.memberId, u.memberNo)} <span className="muted">#{u.memberNo}</span></td>
+                  <td className="pt-ell"><Who m={u} /></td>
                   <td className="is-num pt-amt is-in">{formatNumber(u.balance)} P</td>
                   <td className="is-num">{formatNumber(u.txCount)}</td>
                 </tr>
@@ -177,7 +187,7 @@ export function TopPanel() {
             <li key={u.memberNo} style={{ "--i": i } as CSSProperties}>
               <article className="pt-card">
                 <div className="pt-card__top">
-                  <b className="pt-ell"><span className="muted">{i + 1}.</span> {memberLabel(u.memberId, u.memberNo)} <span className="muted">#{u.memberNo}</span></b>
+                  <b className="pt-ell"><span className="muted">{i + 1}.</span> <Who m={u} /></b>
                   <span className="pt-amt is-in">{formatNumber(u.balance)} P</span>
                 </div>
                 <p className="pt-card__meta"><span>{t("pt.col.tx")} {formatNumber(u.txCount)}</span></p>
@@ -236,7 +246,7 @@ export function GrantsPanel() {
                 <tr key={e.id}>
                   <td className="pt-nw">{minuteOf(e.createdAt)}</td>
                   <td className="pt-ell" title={e.adminUsername}>{e.adminUsername || `#${e.adminId}`}</td>
-                  <td className="pt-ell" title={`${memberLabel(e.memberId, e.memberNo)} (#${e.memberNo})`}>{memberLabel(e.memberId, e.memberNo)} <span className="muted">#{e.memberNo}</span></td>
+                  <td className="pt-ell" title={memberTitle(e)}><Who m={e} /></td>
                   <td><span className={dir(e) === "in" ? "pt-badge is-in" : "pt-badge is-out"}>{t(dirKey(e))}</span></td>
                   <td className={dir(e) === "in" ? "is-num pt-amt is-in" : "is-num pt-amt is-out"}>{signedAmount({ direction: dir(e), amount: e.amount })}</td>
                   <td className="is-num pt-nw">{t("pt.grants.change", { from: formatNumber(e.balanceBefore), to: formatNumber(e.balanceAfter) })}</td>
@@ -251,7 +261,7 @@ export function GrantsPanel() {
             <li key={e.id} style={{ "--i": i } as CSSProperties}>
               <article className="pt-card">
                 <div className="pt-card__top">
-                  <b className="pt-ell">{memberLabel(e.memberId, e.memberNo)} <span className="muted">#{e.memberNo}</span></b>
+                  <b className="pt-ell"><Who m={e} /></b>
                   <span className={dir(e) === "in" ? "pt-amt is-in" : "pt-amt is-out"}>{signedAmount({ direction: dir(e), amount: e.amount })}</span>
                 </div>
                 <span className={dir(e) === "in" ? "pt-badge is-in" : "pt-badge is-out"}>{t(dirKey(e))}</span>

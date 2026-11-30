@@ -1,4 +1,4 @@
-import { buildSettings, expiryOf, grantListQuery, MAX_GRANT_AMOUNT, pagingOf, planGrant, planSettings, planV2 } from './points.logic';
+import { buildSettings, expiryOf, grantListQuery, MAX_GRANT_AMOUNT, pagingOf, planGrant, planSettings, planV2, buildTop, buildLedger} from './points.logic';
 
 const basic = { enabled: true, signup_enabled: true, review_enabled: false, booking_enabled: true, signup_point: 1000, review_default_point: 500, booking_percent: 1.5, expire_days: 0 };
 const v2 = {
@@ -85,10 +85,18 @@ describe('points logic: helpers', () => {
     expect(pagingOf({ page: '3' })).toEqual({ page: 3, perPage: 20 });
     expect(pagingOf({ page: '-1' }).page).toBe(1);
     const q = grantListQuery('15', { page: 2, perPage: 20 });
-    expect(q.sql).toContain('(member_no = ? OR member_id = ?)');
+    expect(q.sql).toContain('(a.member_no = ? OR a.member_id = ?)');
     expect(q.values).toEqual([15, '15', 20, 20]);
     const byId = grantListQuery("kim01' OR 1=1", { page: 1, perPage: 20 });
     expect(byId.sql).not.toContain('kim01');
     expect(byId.values[0]).toBe("kim01' OR 1=1");
+  });
+});
+
+describe('points logic: member names', () => {
+  it('carries the nickname and e-mail of the member into the ledger and the ranking', () => {
+    const row = { id: 1, member_id: 5, mb_id: 'kim01', mb_nick: '민지', mb_email: 'a@b.kr', type: 'earn', amount: 10, balance: 10, reason: 'x', created_at: '2026-11-30 10:00:00' };
+    expect(buildLedger({ page: 1, perPage: 20 }, 1, [row]).items[0]).toMatchObject({ memberId: 'kim01', nick: '민지', email: 'a@b.kr' });
+    expect(buildTop([{ member_id: 5, mb_id: 'kim01', mb_nick: '민지', mb_email: 'a@b.kr', balance: 10, tx_count: 1 }])[0]).toMatchObject({ nick: '민지', email: 'a@b.kr' });
   });
 });

@@ -15,6 +15,8 @@ export type PointEntry = {
   id: number;
   memberNo: number;
   memberId: string;
+  nick: string;
+  email: string;
   type: string;
   direction: "in" | "out";
   amount: number;
@@ -22,7 +24,7 @@ export type PointEntry = {
   reason: string;
   createdAt: string;
 };
-export type TopEntry = { memberNo: number; memberId: string; balance: number; txCount: number };
+export type TopEntry = { memberNo: number; memberId: string; nick: string; email: string; balance: number; txCount: number };
 export type PointsPage<T> = { items: T[]; total: number; page: number; perPage: number; totalPages: number };
 
 /** The text key of a ledger type; null for a type this screen does not know (the raw word is shown then). */
@@ -31,13 +33,18 @@ export const typeKey = (type: string): MessageKey | null => ((POINT_TYPES as rea
 /** "+3,000 P" for a credit, "-500 P" for a debit. */
 export const signedAmount = (e: Pick<PointEntry, "direction" | "amount">): string => `${e.direction === "in" ? "+" : "-"}${formatNumber(Math.abs(e.amount))} P`;
 
-/** The member as shown: the login id when there is one, else the member number. */
-export const memberLabel = (memberId: string, memberNo: number): string => (memberId !== "" ? memberId : `#${memberNo}`);
+export type MemberRef = { memberNo: number; memberId: string; nick: string; email: string };
+
+/** The member as shown: the nickname, else the login id, else the member number. */
+export const memberLabel = (m: MemberRef): string => (m.nick !== "" ? m.nick : m.memberId !== "" ? m.memberId : `#${m.memberNo}`);
+
+/** The tooltip of a member cell: every identity the row has. */
+export const memberTitle = (m: MemberRef): string => [memberLabel(m), m.email, `#${m.memberNo}`].filter((s) => s !== "").join(" · ");
 
 function entry(v: unknown): PointEntry {
   const r = obj(v);
   return {
-    id: num(r.id), memberNo: num(r.memberNo), memberId: str(r.memberId), type: str(r.type), direction: r.direction === "out" ? "out" : "in",
+    id: num(r.id), memberNo: num(r.memberNo), memberId: str(r.memberId), nick: str(r.nick), email: str(r.email), type: str(r.type), direction: r.direction === "out" ? "out" : "in",
     amount: num(r.amount), balance: num(r.balance), reason: str(r.reason), createdAt: str(r.createdAt),
   };
 }
@@ -56,7 +63,7 @@ export async function fetchPointsLedger(page: number, signal?: AbortSignal): Pro
 export async function fetchPointsTop(signal?: AbortSignal): Promise<ApiResult<TopEntry[]>> {
   const res = await getJson("/v1/points/top", signal);
   if (!res.ok) return res;
-  return { ok: true, data: list(obj(res.data).items).map((v) => { const r = obj(v); return { memberNo: num(r.memberNo), memberId: str(r.memberId), balance: num(r.balance), txCount: num(r.txCount) }; }) };
+  return { ok: true, data: list(obj(res.data).items).map((v) => { const r = obj(v); return { memberNo: num(r.memberNo), memberId: str(r.memberId), nick: str(r.nick), email: str(r.email), balance: num(r.balance), txCount: num(r.txCount) }; }) };
 }
 
 // ---- manual adjustments (who changed whose points, and why) -------------------------------------------------------
@@ -67,6 +74,8 @@ export type GrantEntry = {
   adminUsername: string;
   memberNo: number;
   memberId: string;
+  nick: string;
+  email: string;
   direction: "add" | "sub";
   amount: number;
   reason: string;
@@ -86,7 +95,7 @@ export async function fetchPointsGrants(page: number, member: string, signal?: A
   const items = list(d.items).map((v): GrantEntry => {
     const r = obj(v);
     return {
-      id: num(r.id), adminId: num(r.adminId), adminUsername: str(r.adminUsername), memberNo: num(r.memberNo), memberId: str(r.memberId),
+      id: num(r.id), adminId: num(r.adminId), adminUsername: str(r.adminUsername), memberNo: num(r.memberNo), memberId: str(r.memberId), nick: str(r.nick), email: str(r.email),
       direction: r.direction === "sub" ? "sub" : "add", amount: num(r.amount), reason: str(r.reason), balanceBefore: num(r.balanceBefore), balanceAfter: num(r.balanceAfter), createdAt: str(r.createdAt),
     };
   });

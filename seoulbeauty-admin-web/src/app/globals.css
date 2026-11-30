@@ -4797,6 +4797,9 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
 .pt-list { display: flex; flex-direction: column; gap: 12px; }
 .pt-list.is-busy { opacity: 0.6; }
 .pt-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-who { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.pt-who-name { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.pt-who-mail { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm, 0.8125rem); font-weight: 400; }
 .pt-nw { white-space: nowrap; }
 .pt-amt { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .pt-amt.is-in { color: var(--up); }

@@ -274,10 +274,10 @@ describe('admin API: points page', () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ total: 1, page: 2, perPage: 20 });
     expect(r.body.items[0]).toEqual({
-      id: 4, adminId: 7, adminUsername: 'boss', adminRole: 'super_admin', memberNo: 5, memberId: 'kim01', direction: 'sub', amount: 500, reason: '오지급 회수',
+      id: 4, adminId: 7, adminUsername: 'boss', adminRole: 'super_admin', memberNo: 5, memberId: 'kim01', nick: '', email: '', direction: 'sub', amount: 500, reason: '오지급 회수',
       balanceBefore: 3500, balanceAfter: 3000, pointId: 90, createdAt: '2026-11-30 11:00:00',
     });
-    const q = roCalls.find((c) => c.sql.includes('ORDER BY created_at DESC'))!;
+    const q = roCalls.find((c) => c.sql.includes('ORDER BY a.created_at DESC'))!;
     expect(q.values).toEqual(['kim01', 20, 20]);
     expect(q.sql).not.toContain('kim01');
   });
