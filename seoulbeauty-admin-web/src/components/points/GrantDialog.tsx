@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Notice } from "../hospitals/parts";
 import { Modal } from "../members/MemberDialogs";
 import { PHP_ADMIN_URL } from "@/lib/config";
 import { useT } from "@/lib/locale";
-import { REASON_MAX, grantErrorKey, grantFormError, grantPoints, normalizeReason, parseAmount, reasonLength } from "@/lib/points";
+import { REASON_MAX, grantErrorKey, grantFormError, grantPoints, memberLabel, normalizeReason, parseAmount, reasonLength, searchPointMembers, type MemberRef } from "@/lib/points";
 
 export type GrantResult = { direction: "add" | "sub"; amount: number; balance: number };
 
@@ -13,14 +13,32 @@ export type GrantResult = { direction: "add" | "sub"; amount: number; balance: n
 export default function GrantDialog({ onClose, onDone }: { onClose: () => void; onDone: (r: GrantResult) => void }) {
   const t = useT();
   const titleId = useId();
-  const [member, setMember] = useState("");
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<MemberRef | null>(null);
+  const [result, setResult] = useState<{ q: string; items: MemberRef[] } | null>(null);
   const [direction, setDirection] = useState<"add" | "sub">("add");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const member = picked ? String(picked.memberNo) : "";
   const invalid = grantFormError({ member, amount, reason });
+
+  // The search runs a moment after the typing stops; a newer search cancels the older one. The answer belongs to the text it was asked for.
+  const text = query.trim();
+  const fresh = picked === null && result !== null && result.q === text;
+  const hits = fresh ? result.items : null;
+  const searching = picked === null && text !== "" && !fresh;
+  useEffect(() => {
+    if (picked !== null || text === "") return;
+    const ctl = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const res = await searchPointMembers(text, ctl.signal);
+      if (!ctl.signal.aborted) setResult({ q: text, items: res.ok ? res.data : [] });
+    }, 250);
+    return () => { window.clearTimeout(timer); ctl.abort(); };
+  }, [text, picked]);
   const count = reasonLength(normalizeReason(reason));
 
   const save = async () => {
@@ -29,7 +47,7 @@ export default function GrantDialog({ onClose, onDone }: { onClose: () => void; 
     if (value === null) return;
     setBusy(true);
     setError(null);
-    const res = await grantPoints({ member: member.trim(), direction, amount: value, reason: normalizeReason(reason) });
+    const res = await grantPoints({ member, direction, amount: value, reason: normalizeReason(reason) });
     if (!res.ok && res.status === 401) {
       window.location.assign(PHP_ADMIN_URL);
       return;
@@ -46,11 +64,33 @@ export default function GrantDialog({ onClose, onDone }: { onClose: () => void; 
   return (
     <Modal title={t("pt.grant.title")} titleId={titleId} busy={busy} onClose={onClose} className="pt-dialog">
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate autoComplete="off">
-        <label className="mb-fld">
-          <span className="mb-fld__l">{t("pt.grant.member")}</span>
-          <input className="input" type="text" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={30} value={member} onChange={(e) => setMember(e.target.value)} disabled={busy} aria-describedby={`${titleId}-member`} data-autofocus="" />
-          <span className="mb-fld__h" id={`${titleId}-member`}>{t("pt.grant.memberHint")}</span>
-        </label>
+        <div className="mb-fld">
+          <span className="mb-fld__l" id={`${titleId}-member-l`}>{t("pt.grant.member")}</span>
+          {picked ? (
+            <div className="pt-pick-chosen">
+              <span className="pt-pick-who"><b>{memberLabel(picked)} <span className="muted">#{picked.memberNo}</span></b>{picked.email !== "" && <span className="muted">{picked.email}</span>}</span>
+              <button type="button" className="btn btn--ghost" onClick={() => { setPicked(null); setQuery(""); }} disabled={busy}>{t("pt.grant.change")}</button>
+            </div>
+          ) : (
+            <>
+              <input className="input" type="text" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} disabled={busy} aria-labelledby={`${titleId}-member-l`} aria-describedby={`${titleId}-member`} data-autofocus="" />
+              <span className="mb-fld__h" id={`${titleId}-member`}>{t("pt.grant.memberHint")}</span>
+              {hits !== null && hits.length > 0 ? (
+                <ul className="pt-pick-list">
+                  {hits.map((h) => (
+                    <li key={h.memberNo}>
+                      <button type="button" className="pt-pick-item" onClick={() => setPicked(h)}>
+                        <b>{memberLabel(h)} <span className="muted">#{h.memberNo}</span></b>
+                        {h.email !== "" && <span className="muted">{h.email}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {hits !== null && hits.length === 0 && !searching ? <span className="mb-fld__h" role="status">{t("pt.grant.noHits")}</span> : null}
+            </>
+          )}
+        </div>
         <div className="pt-fld-row">
           <div className="mb-fld">
             <span className="mb-fld__l" id={`${titleId}-type`}>{t("pt.grant.type")}</span>

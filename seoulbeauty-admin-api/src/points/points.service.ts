@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, HttpException, Inject, Injectab
 import { DB, Db, DB_RW, RwConnection, RwDb, RwDbProvider } from '../db/db.module';
 import { num } from '../hospitals/hospitals.logic';
 import {
-  buildGrants, buildLedger, buildSettings, buildTop, expiryOf, grantCountQuery, grantListQuery, ledgerCountQuery, ledgerListQuery, Paging, planGrant, planSettings, planV2,
+  buildGrants, buildLedger, buildMemberPick, buildSettings, buildTop, expiryOf, grantCountQuery, grantListQuery, ledgerCountQuery, ledgerListQuery, memberPickQuery, Paging, planGrant, planSettings, planV2,
   POINTS_SCHEMA_VERSION, settingsQuery, topQuery,
 } from './points.logic';
 
@@ -65,6 +65,14 @@ export class PointsService {
   async ledger(p: Paging) {
     const [total, rows] = await Promise.all([this.count(ledgerCountQuery()), (() => { const q = ledgerListQuery(p); return this.read(q.sql, q.values); })()]);
     return buildLedger(p, total, rows);
+  }
+
+  /** Up to a few members matching what the admin typed in the grant dialog; empty text finds nobody. */
+  async pickMembers(text: string) {
+    const q = text.trim();
+    if (q === '') return { items: [] };
+    const query = memberPickQuery(q);
+    return { items: buildMemberPick(await this.read(query.sql, query.values)) };
   }
 
   async top() {

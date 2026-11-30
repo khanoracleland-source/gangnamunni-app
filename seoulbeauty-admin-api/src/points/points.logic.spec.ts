@@ -1,4 +1,4 @@
-import { grantCountQuery, buildSettings, expiryOf, grantListQuery, MAX_GRANT_AMOUNT, pagingOf, planGrant, planSettings, planV2, buildTop, buildLedger} from './points.logic';
+import { buildMemberPick, memberPickQuery, grantCountQuery, buildSettings, expiryOf, grantListQuery, MAX_GRANT_AMOUNT, pagingOf, planGrant, planSettings, planV2, buildTop, buildLedger} from './points.logic';
 
 const basic = { enabled: true, signup_enabled: true, review_enabled: false, booking_enabled: true, signup_point: 1000, review_default_point: 500, booking_percent: 1.5, expire_days: 0 };
 const v2 = {
@@ -105,5 +105,23 @@ describe('points logic: member names', () => {
     const row = { id: 1, member_id: 5, mb_id: 'kim01', mb_nick: '민지', mb_email: 'a@b.kr', type: 'earn', amount: 10, balance: 10, reason: 'x', created_at: '2026-11-30 10:00:00' };
     expect(buildLedger({ page: 1, perPage: 20 }, 1, [row]).items[0]).toMatchObject({ memberId: 'kim01', nick: '민지', email: 'a@b.kr' });
     expect(buildTop([{ member_id: 5, mb_id: 'kim01', mb_nick: '민지', mb_email: 'a@b.kr', balance: 10, tx_count: 1 }])[0]).toMatchObject({ nick: '민지', email: 'a@b.kr' });
+  });
+});
+
+describe('points logic: member picker', () => {
+  it('finds by login id, number, nickname or e-mail with parameters only, and skips members who left', () => {
+    const q = memberPickQuery("kim' OR 1=1");
+    expect(q.sql).not.toContain('kim');
+    expect(q.sql).toContain("mb_leave_date IS NULL OR mb_leave_date = ''");
+    expect(q.sql).toContain('mb_nick LIKE ?');
+    expect(q.sql).toContain('mb_email LIKE ?');
+    expect(q.values[0]).toBe("kim' OR 1=1");
+    expect(q.values[q.values.length - 1]).toBe(8);
+    const n = memberPickQuery('277');
+    expect(n.sql).toContain('mb_no = ?');
+    expect(n.values.slice(0, 2)).toEqual(['277', 277]);
+  });
+  it('maps the rows', () => {
+    expect(buildMemberPick([{ mb_no: 5, mb_id: 'kim01', mb_nick: '민지', mb_email: 'a@b.kr' }])).toEqual([{ memberNo: 5, memberId: 'kim01', nick: '민지', email: 'a@b.kr' }]);
   });
 });

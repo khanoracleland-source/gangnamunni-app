@@ -231,6 +231,27 @@ export const grantListQuery = (member: string, p: Paging): Query => {
   };
 };
 
+export const MEMBER_PICK_LIMIT = 8;
+/**
+ * The member picker of the grant dialog: a member who has not left, found by the exact login id, the member number (digits), or a part of
+ * the nickname or the e-mail. Exact hits come first. Parameters only.
+ */
+export const memberPickQuery = (text: string): Query => {
+  const q = text.trim();
+  const like = containing(q);
+  const digits = /^\d{1,10}$/.test(q);
+  const exact = digits ? '(mb_id = ? OR mb_no = ?)' : 'mb_id = ?';
+  const ref = digits ? [q, Number(q)] : [q];
+  return {
+    sql: `SELECT mb_no, mb_id, mb_nick, mb_email FROM g5_member
+          WHERE (mb_leave_date IS NULL OR mb_leave_date = '') AND (${exact} OR mb_nick LIKE ? OR mb_email LIKE ?)
+          ORDER BY (${exact}) DESC, mb_no DESC LIMIT ?`,
+    values: [...ref, like, like, ...ref, MEMBER_PICK_LIMIT],
+  };
+};
+export const buildMemberPick = (rows: Record<string, unknown>[]) =>
+  rows.map((r) => ({ memberNo: num(r.mb_no), memberId: str(r.mb_id), nick: str(r.mb_nick), email: str(r.mb_email) }));
+
 const CREDIT = ['earn', 'refund', 'admin_add', 'admin'];
 export const isCredit = (type: string): boolean => CREDIT.includes(type);
 

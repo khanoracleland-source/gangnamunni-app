@@ -21,6 +21,9 @@ export class PointsController {
   @Get('top')
   top() { return this.points.top(); }
 
+  @Get('members')
+  members(@Query() q: Record<string, unknown>) { return this.points.pickMembers(first(q.q).slice(0, 64)); }
+
   @Get('grants')
   grants(@Query() q: Record<string, unknown>) { return this.points.grants(pagingOf(q), first(q.member).slice(0, 64)); }
 }

@@ -66,6 +66,13 @@ export async function fetchPointsTop(signal?: AbortSignal): Promise<ApiResult<To
   return { ok: true, data: list(obj(res.data).items).map((v) => { const r = obj(v); return { memberNo: num(r.memberNo), memberId: str(r.memberId), nick: str(r.nick), email: str(r.email), balance: num(r.balance), txCount: num(r.txCount) }; }) };
 }
 
+/** Members matching a nickname, an e-mail, a login id or a member number: the picker of the grant dialog (a few hits, never the whole list). */
+export async function searchPointMembers(text: string, signal?: AbortSignal): Promise<ApiResult<MemberRef[]>> {
+  const res = await getJson(`/v1/points/members?q=${encodeURIComponent(text.trim())}`, signal);
+  if (!res.ok) return res;
+  return { ok: true, data: list(obj(res.data).items).map((v): MemberRef => { const r = obj(v); return { memberNo: num(r.memberNo), memberId: str(r.memberId), nick: str(r.nick), email: str(r.email) }; }) };
+}
+
 // ---- manual adjustments (who changed whose points, and why) -------------------------------------------------------
 
 export type GrantEntry = {

@@ -37,6 +37,7 @@ describe('admin API: points page', () => {
       if (sql.includes('FROM gangnamunni_point_admin_audit')) {
         return [[{ id: 4, admin_id: 7, admin_username: 'boss', admin_role: 'super_admin', member_no: 5, member_id: 'kim01', direction: 'sub', amount: 500, reason: '오지급 회수', balance_before: 3500, balance_after: 3000, point_id: 90, created_at: '2026-11-30 11:00:00' }]];
       }
+      if (sql.includes('FROM g5_member') && sql.includes('mb_nick LIKE')) return [[{ mb_no: 5, mb_id: 'kim01', mb_nick: '민지', mb_email: 'a@b.kr' }]];
       throw new Error(`unexpected read-only sql: ${sql}`);
     }),
   };
@@ -140,7 +141,7 @@ describe('admin API: points page', () => {
     expect([noMarker.status, noMarker.body]).toEqual([403, { error: 'csrf' }]);
     expect((await post('/v1/points/grant', GRANT, null)).status).toBe(401);
     expect((await get('/v1/points/settings', null)).status).toBe(401);
-    for (const path of ['/v1/points/settings', '/v1/points/ledger', '/v1/points/top', '/v1/points/grants']) expect((await get(path, HOSPITAL)).status).toBe(403);
+    for (const path of ['/v1/points/settings', '/v1/points/ledger', '/v1/points/top', '/v1/points/grants', '/v1/points/members?q=a']) expect((await get(path, HOSPITAL)).status).toBe(403);
     expect((await post('/v1/points/grant', GRANT, HOSPITAL)).status).toBe(403);
     expect((await post('/v1/points/settings', {}, HOSPITAL)).status).toBe(403);
     expect(rwPool.getConnection).not.toHaveBeenCalled();
@@ -280,6 +281,16 @@ describe('admin API: points page', () => {
     const q = roCalls.find((c) => c.sql.includes('ORDER BY a.created_at DESC'))!;
     expect(q.values).toEqual(['kim01', '%kim01%', '%kim01%', 20, 20]);
     expect(q.sql).not.toContain('kim01');
+  });
+
+  it('finds members for the grant dialog by nickname, e-mail, login id or number, with parameters only', async () => {
+    const r = await get('/v1/points/members?q=%EB%AF%BC');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ items: [{ memberNo: 5, memberId: 'kim01', nick: '민지', email: 'a@b.kr' }] });
+    const q = roCalls.find((c) => c.sql.includes('mb_nick LIKE'))!;
+    expect(q.sql).not.toContain('민');
+    expect(q.values).toContain('%민%');
+    expect((await get('/v1/points/members?q=')).body).toEqual({ items: [] });
   });
 
   it('answers 503 while the point schema is older than the PHP ledger needs', async () => {
