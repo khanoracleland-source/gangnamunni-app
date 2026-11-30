@@ -293,3 +293,29 @@ export function isActiveRoute(pathname: string, href: string): boolean {
 
 /** Where the brand link and "home" lead: hospital accounts have no dashboard. */
 export const homeRoute = (scope: Scope | null): string => (scope === "own" ? "/hospitals" : "/");
+
+/** The group at the top of the sidebar that holds the pages this admin has starred. */
+export const FAVORITES_GROUP_KEY = "important";
+const FAVORITES_LABEL = L("주요 메뉴", "Main menu");
+
+/**
+ * The sidebar with the starred pages gathered into a "주요 메뉴" group at the top, in the order they were starred.
+ * A starred page leaves the group it belongs to (a group left empty disappears); a key that matches no page of this viewer is ignored,
+ * so a star on a page the admin cannot open never shows. With no starred page the menu is returned as it is.
+ */
+export function withFavorites(groups: MenuGroup[], keys: readonly string[]): MenuGroup[] {
+  if (keys.length === 0) return groups;
+  const wanted = new Set(keys);
+  const found = new Map<string, MenuItem>();
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (wanted.has(item.key) && !found.has(item.key)) found.set(item.key, item);
+    }
+  }
+  const starred = keys.map((k) => found.get(k)).filter((i): i is MenuItem => i !== undefined);
+  if (starred.length === 0) return groups;
+  const rest = groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !wanted.has(item.key)) }))
+    .filter((group) => group.items.length > 0);
+  return [{ key: FAVORITES_GROUP_KEY, label: FAVORITES_LABEL, icon: "star", items: starred }, ...rest];
+}
