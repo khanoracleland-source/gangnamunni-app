@@ -1,6 +1,8 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { phpFetch } from '../common/php-fetch';
+import { nestSessionsEnabled, tokenFromCookie } from './nest-session';
+import { NestSessionStore } from './nest-session.store';
 
 export interface AdminUser {
   id: number;
@@ -56,6 +58,8 @@ export class AdminSessionService {
   private readonly ttlMs = Math.min(MAX_SESSION_CACHE_MS, Math.max(0, Number(process.env.ADMIN_PHP_SESSION_CACHE_MS ?? MAX_SESSION_CACHE_MS) || 0));
   private readonly cache = new Map<string, { at: number; v: AdminSession }>();
 
+  constructor(@Optional() private readonly nest?: NestSessionStore) {}
+
   private headers(cookie: string): Record<string, string> {
     const h: Record<string, string> = { accept: 'application/json', 'user-agent': 'seoulbeauty-admin-api', cookie };
     if (this.host) {
@@ -69,6 +73,12 @@ export class AdminSessionService {
   async fromCookie(cookie: string | undefined): Promise<AdminSession> {
     // Without a cookie nobody can be signed in: do not bother PHP.
     if (!cookie || !cookie.trim()) return ANONYMOUS;
+    // The panel's own session first; a cookie it does not know falls through to the PHP session (the transition).
+    if (this.nest && nestSessionsEnabled()) {
+      const token = tokenFromCookie(cookie);
+      const admin = token ? await this.nest.lookup(token) : null;
+      if (admin) return { loggedIn: true, admin };
+    }
     const key = createHash('sha256').update(cookie).digest('hex');
     const now = Date.now();
     const hit = this.cache.get(key);
