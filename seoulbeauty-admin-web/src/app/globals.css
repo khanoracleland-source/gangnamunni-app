@@ -43,6 +43,7 @@
   --warn-bg: #FFF1CC;
   --warn-soft: #FFF8E6;
   --warn-line: #F0D27E;
+  --star: #F0D27E;
   --badge-bg: #C8372B;
   --badge-on: #FFFFFF;
 
@@ -127,6 +128,7 @@ html[data-theme="dark"] {
   --warn-bg: #3D3014;
   --warn-soft: #2E2510;
   --warn-line: #6B5420;
+  --star: #F2C14E;
   --badge-bg: #CC3D2A;
   --badge-on: #FFFFFF;
 
@@ -386,28 +388,49 @@ button, select { font: inherit; color: inherit; }
 .nav-group[open] > summary .chev { transform: rotate(90deg); }
 .nav-group ul { margin: 2px 0 8px; }
 
+/* One row of the menu: an optional star button and the page link. The row carries the hover and "open page" backgrounds. */
+.nav-row { position: relative; display: flex; align-items: center; min-height: 34px; transition: background-color var(--t-fast) var(--ease); }
+.nav-row:hover { background: var(--rail-hover); }
+/* The open page: a lit row with a red bar on its left edge. */
+.nav-row.is-current { background: var(--rail-bg-2); }
+.nav-row.is-current:hover { background: var(--rail-hover); }
+.nav-row.is-current::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 0 2px 2px 0; background: var(--badge-bg); }
+
 .nav-item {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
-  position: relative;
+  min-width: 0;
   min-height: 34px;
   padding: 0 14px 0 30px;
   color: var(--rail-text);
   font-size: 13px;
   font-weight: 500;
-  transition: background-color 0.15s, color 0.15s;
+  transition: color 0.15s;
 }
-.nav-item:hover { background: var(--rail-hover); color: #fff; }
+.nav-row:hover .nav-item { color: #fff; }
 .nav-item:focus-visible { outline-offset: -2px; border-radius: 0; }
 /* On the navy rail the blue ring would vanish: focus there is drawn in the rail's own light ink. */
 .sidebar :focus-visible, .brand:focus-visible { outline-color: var(--rail-ink); }
-/* The open page: a lit row with a red tick in the gutter, the board's own "now trading" mark. */
-.nav-item::before { content: ""; position: absolute; left: 18px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 1px; background: transparent; }
-.nav-item[aria-current="page"] { background: var(--rail-bg-2); color: #fff; font-weight: 600; }
-.nav-item[aria-current="page"]::before { background: var(--badge-bg); }
-.nav-item[aria-current="page"]:hover { background: var(--rail-hover); color: #fff; }
+.nav-item[aria-current="page"] { color: #fff; font-weight: 600; }
 .nav-item__label { flex: 1; min-width: 0; }
+
+/* The star in front of a page: outline = not starred, filled gold = starred. */
+.nav-star { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-left: 8px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--rail-muted); cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease); }
+.nav-star svg { fill: none; }
+.nav-star.is-on { color: var(--star); }
+.nav-star.is-on svg { fill: currentColor; }
+.nav-star:hover { background: var(--rail-line); color: var(--rail-ink); }
+.nav-star.is-on:hover { color: var(--star); }
+.nav-star.is-pending { opacity: 0.55; cursor: progress; }
+.nav-row--star .nav-item { padding-left: 6px; }
+
+/* "주요 메뉴": always open, not a toggle - a gold star, the name and how many pages are starred. */
+.nav-fav__head { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 18px 6px; color: var(--rail-ink); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.nav-fav__icon { color: var(--star); }
+.nav-fav__icon path { fill: currentColor; }
+.nav-fav__count { margin-left: auto; color: var(--rail-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 .tag {
   flex: none;
@@ -998,7 +1021,8 @@ html[data-theme="dark"] .dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 /* Touch screens: everything that can be pressed is at least 44px. */
 @media (pointer: coarse) {
   .nav-group summary { min-height: 44px; }
-  .nav-item { min-height: 44px; }
+  .nav-item, .nav-row { min-height: 44px; }
+  .nav-star { width: 44px; height: 44px; margin-left: 0; }
   .seg button { min-height: 44px; }
   .ibtn { min-width: 44px; height: 44px; }
   .txtbtn { min-height: 44px; }

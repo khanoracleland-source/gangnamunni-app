@@ -11,7 +11,8 @@ import { ARCHIVE_DUE_EVENT } from "@/lib/archive";
 import { BASE_PATH, PHP_ADMIN_URL, PHP_LOGOUT_URL } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/locale";
-import { buildMenu, homeRoute, isActiveRoute } from "@/lib/menu";
+import { buildMenu, FAVORITES_GROUP_KEY, withFavorites, homeRoute, isActiveRoute, type MenuItem } from "@/lib/menu";
+import { useMenuFavorites } from "@/lib/useMenuFavorites";
 import { getServerTheme, getTheme, setTheme, subscribeTheme } from "@/lib/theme";
 
 const subscribeNever = () => () => {};
@@ -129,7 +130,61 @@ export default function AdminShell({ admin, features = null, title, description,
   const roleLabel = admin ? (roleKey ? t(roleKey) : admin.role) : "";
   const scope = admin ? admin.scope : null;
   // Until the signed-in admin is known (loading, 401/403/error screens) no page group is drawn: the role decides which ones may be shown.
-  const menu = useMemo(() => (admin ? buildMenu(features, scope) : []), [admin, features, scope]);
+  const fav = useMenuFavorites(admin !== null && features?.menuFavorites === true);
+  const menu = useMemo(() => {
+    if (!admin) return [];
+    const base = buildMenu(features, scope);
+    return fav.keys ? withFavorites(base, fav.keys) : base;
+  }, [admin, features, scope, fav.keys]);
+  // A star is drawn only once the starred pages are known; the page the admin is on keeps its place whatever group it sits in.
+  const starred = new Set(fav.keys ?? []);
+  // The first page group (not the stars) starts open.
+  const firstGroup = menu.findIndex((g) => g.key !== FAVORITES_GROUP_KEY);
+  const starButton = (item: MenuItem, name: string) => {
+    if (fav.keys === null) return null;
+    const on = starred.has(item.key);
+    const busy = fav.pending.has(item.key);
+    return (
+      <button
+        type="button"
+        className={`nav-star${on ? " is-on" : ""}${busy ? " is-pending" : ""}`}
+        aria-pressed={on}
+        aria-busy={busy || undefined}
+        aria-label={t("menu.star.label", { name })}
+        title={on ? t("menu.star.remove") : t("menu.star.add")}
+        onClick={() => { if (!busy) fav.toggle(item.key); }}
+      >
+        <Icon name="star" size={16} />
+      </button>
+    );
+  };
+  const renderItem = (item: MenuItem) => {
+    const label = item.label[locale];
+    const star = starButton(item, label);
+    if (item.status === "new") {
+      const active = isActiveRoute(pathname, item.href);
+      return (
+        <li key={item.key} className={`nav-row${star ? " nav-row--star" : ""}${active ? " is-current" : ""}`}>
+          {star}
+          <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} onClick={() => setDrawerOpen(false)}>
+            <span className="nav-item__label">{label}</span>
+            {item.key === "hospital_archive" && dueBadge > 0 ? (
+              <span className="nav-badge" role="img" aria-label={t("menu.archiveDue", { n: dueBadge })} title={t("menu.archiveDue", { n: dueBadge })}>{dueBadge}</span>
+            ) : null}
+          </Link>
+        </li>
+      );
+    }
+    return (
+      <li key={item.key} className={`nav-row${star ? " nav-row--star" : ""}`}>
+        {star}
+        <a href={item.href} className="nav-item" title={t("menu.legacyHint")}>
+          <span className="nav-item__label">{label}</span>
+          <span className="tag">{t("menu.legacy")}</span>
+        </a>
+      </li>
+    );
+  };
 
   return (
     <>
@@ -189,8 +244,20 @@ export default function AdminShell({ admin, features = null, title, description,
             <span>{t("state.legacy")}</span>
           </a>
           {menu.map((group, index) => {
+            if (group.key === FAVORITES_GROUP_KEY) {
+              return (
+                <section key={group.key} className="nav-group nav-group--fav" aria-labelledby="nav-fav-title">
+                  <h2 id="nav-fav-title" className="nav-fav__head">
+                    <Icon name={group.icon} className="nav-fav__icon" />
+                    <span className="nav-group__text">{group.label[locale]}</span>
+                    <span className="nav-fav__count">{group.items.length}</span>
+                  </h2>
+                  <ul>{group.items.map(renderItem)}</ul>
+                </section>
+              );
+            }
             const hasActive = group.items.some((item) => item.status === "new" && isActiveRoute(pathname, item.href));
-            const open = (index === 0 || hasActive) !== toggled.has(group.key);
+            const open = (index === firstGroup || hasActive) !== toggled.has(group.key);
             return (
               <details
                 key={group.key}
@@ -205,32 +272,7 @@ export default function AdminShell({ admin, features = null, title, description,
                   <span className="nav-group__text">{group.label[locale]}</span>
                   <Icon name="chevron" size={16} className="chev" />
                 </summary>
-                <ul>
-                  {group.items.map((item) => {
-                    const label = item.label[locale];
-                    if (item.status === "new") {
-                      const active = isActiveRoute(pathname, item.href);
-                      return (
-                        <li key={item.key}>
-                          <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} onClick={() => setDrawerOpen(false)}>
-                            <span className="nav-item__label">{label}</span>
-                            {item.key === "hospital_archive" && dueBadge > 0 ? (
-                              <span className="nav-badge" role="img" aria-label={t("menu.archiveDue", { n: dueBadge })} title={t("menu.archiveDue", { n: dueBadge })}>{dueBadge}</span>
-                            ) : null}
-                          </Link>
-                        </li>
-                      );
-                    }
-                    return (
-                      <li key={item.key}>
-                        <a href={item.href} className="nav-item" title={t("menu.legacyHint")}>
-                          <span className="nav-item__label">{label}</span>
-                          <span className="tag">{t("menu.legacy")}</span>
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <ul>{group.items.map(renderItem)}</ul>
               </details>
             );
           })}
