@@ -1,4 +1,5 @@
 import { getJson } from "./api";
+import { clearCache } from "./cache";
 import { BASE_PATH, LOGIN_OUT_URL, PHP_BASE_URL } from "./config";
 
 export type SignInResult =
@@ -18,7 +19,10 @@ export async function signIn(username: string, password: string): Promise<SignIn
       headers: HEADERS,
       body: JSON.stringify({ username, password }),
     });
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      clearCache();
+      return { ok: true };
+    }
     if (res.status === 401 || res.status === 400) return { ok: false, reason: "invalid" };
     if (res.status === 403) return { ok: false, reason: "role" };
     if (res.status === 429) {
@@ -35,6 +39,7 @@ export async function signIn(username: string, password: string): Promise<SignIn
 
 /** Ends the panel's own session (the cookie is cleared by the server). A failure is not shown: the visitor leaves either way. */
 export async function signOut(): Promise<void> {
+  clearCache();
   try {
     await fetch(`${BASE_PATH}/api/v1/auth/logout`, { method: "POST", credentials: "same-origin", cache: "no-store", headers: HEADERS, body: "{}" });
   } catch {

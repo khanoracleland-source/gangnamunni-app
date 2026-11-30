@@ -1,3 +1,4 @@
+import { cachedGet, clearCache, writeFetch } from "./cache";
 import { BASE_PATH } from "./config";
 
 /** "all": every hospital (super admin). "own": only the hospital the account belongs to. */
@@ -84,8 +85,12 @@ const names = (v: unknown): string[] =>
     .map((item) => (typeof item === "string" ? item : text(obj(item).name)).trim())
     .filter((item) => item !== "");
 
-/** GET through the same-origin /api rewrite; the admin session cookie goes along. Never cached. */
+/** GET through the same-origin /api rewrite; the admin session cookie goes along. Never stored by the browser; a few rarely changing lists are kept briefly in memory (lib/cache.ts) when the switch is on. */
 export async function getJson(path: string, signal?: AbortSignal): Promise<ApiResult<unknown>> {
+  return cachedGet(path, (own) => loadJson(path, own ?? signal), signal);
+}
+
+async function loadJson(path: string, signal?: AbortSignal): Promise<ApiResult<unknown>> {
   try {
     const res = await fetch(`${BASE_PATH}/api${path}`, {
       credentials: "same-origin",
@@ -93,7 +98,10 @@ export async function getJson(path: string, signal?: AbortSignal): Promise<ApiRe
       headers: { Accept: "application/json" },
       signal,
     });
-    if (!res.ok) return { ok: false, status: res.status };
+    if (!res.ok) {
+      if (res.status === 401) clearCache();
+      return { ok: false, status: res.status };
+    }
     return { ok: true, data: await res.json() };
   } catch {
     return { ok: false, status: 0 };
@@ -520,6 +528,8 @@ export type WriteResult<T> = { ok: true; data: T } | WriteFailure;
 
 /** Sends a change through the same-origin /api rewrite. The two headers are what the server demands of every writing request. */
 export async function sendJson(method: "PATCH" | "POST" | "PUT" | "DELETE", path: string, body: unknown = {}): Promise<WriteResult<Json>> {
+  // A write may change what the cached lists hold: empty the cache before the request and again when it ends.
+  clearCache();
   try {
     const res = await fetch(`${BASE_PATH}/api${path}`, {
       method,
@@ -557,6 +567,8 @@ export async function sendJson(method: "PATCH" | "POST" | "PUT" | "DELETE", path
     return { ok: true, data: d };
   } catch {
     return { ok: false, status: 0, fields: {}, updatedAt: "", error: "", blockers: [], deletableAfter: "" };
+  } finally {
+    clearCache();
   }
 }
 
@@ -617,7 +629,7 @@ export async function uploadHospitalImages(id: number, files: ImageUploadFiles, 
   if (files.main) body.append("main", files.main);
   for (const file of files.interior) body.append("interior", file);
   try {
-    const res = await fetch(`${BASE_PATH}/api/v1/hospitals/${encodeURIComponent(String(id))}/images`, {
+    const res = await writeFetch(`${BASE_PATH}/api/v1/hospitals/${encodeURIComponent(String(id))}/images`, {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
@@ -667,7 +679,7 @@ export async function uploadHospitalDocument(id: number, doc: DocumentKey, file:
   const body = new FormData();
   body.append("file", file);
   try {
-    const res = await fetch(`${BASE_PATH}/api${documentPath(id, doc)}`, {
+    const res = await writeFetch(`${BASE_PATH}/api${documentPath(id, doc)}`, {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
@@ -758,7 +770,7 @@ export async function addHospitalDoctors(id: number, doctors: DoctorPayload[], p
   body.append("doctors", JSON.stringify(doctors));
   for (const photo of photos) body.append("photo", photo);
   try {
-    const res = await fetch(`${BASE_PATH}/api/v1/hospitals/${encodeURIComponent(String(id))}/doctors`, {
+    const res = await writeFetch(`${BASE_PATH}/api/v1/hospitals/${encodeURIComponent(String(id))}/doctors`, {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
@@ -1044,7 +1056,7 @@ export async function addTreatmentImage(
   else body.append("imageUrl", input.imageUrl);
   body.append("caption", input.caption);
   try {
-    const res = await fetch(`${BASE_PATH}/api${treatmentImagesPath(id, htId)}`, {
+    const res = await writeFetch(`${BASE_PATH}/api${treatmentImagesPath(id, htId)}`, {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
@@ -1641,7 +1653,7 @@ export async function uploadTreatmentImage(id: number, file: File): Promise<Writ
   const body = new FormData();
   body.append("image", file);
   try {
-    const res = await fetch(`${BASE_PATH}/api${treatmentPath(id)}/image`, {
+    const res = await writeFetch(`${BASE_PATH}/api${treatmentPath(id)}/image`, {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
@@ -2484,7 +2496,7 @@ export async function editDoctor(id: number, input: DoctorEditInput, photo: File
   body.append("doctor", JSON.stringify(input));
   if (photo) body.append("photo", photo);
   try {
-    const res = await fetch(`${BASE_PATH}/api/v1/doctors/${encodeURIComponent(String(id))}`, {
+    const res = await writeFetch(`${BASE_PATH}/api/v1/doctors/${encodeURIComponent(String(id))}`, {
       method: "PATCH",
       credentials: "same-origin",
       cache: "no-store",
@@ -2821,7 +2833,7 @@ export async function saveBanner(input: BannerInput, target: { id: number; revis
     return { ok: false, status, fields, updatedAt: "", error: str(d.error), blockers: [], deletableAfter: "" };
   };
   try {
-    const res = await fetch(`${BASE_PATH}/api${target ? bannerPath(target.id) : "/v1/banners"}`, {
+    const res = await writeFetch(`${BASE_PATH}/api${target ? bannerPath(target.id) : "/v1/banners"}`, {
       method: target ? "PATCH" : "POST",
       credentials: "same-origin",
       cache: "no-store",

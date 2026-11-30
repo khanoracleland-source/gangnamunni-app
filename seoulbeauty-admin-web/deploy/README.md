@@ -19,3 +19,9 @@ After each `git pull`: `npm ci && npm run build && chown -R root:sbapi .next && 
 
 The page itself is public HTML with no data in it; every number comes from `/admin-next/api/v1/*`,
 which answers only to a logged-in super admin (and `404` while the admin API has `ADMIN_PANEL_ENABLED=0`).
+
+## Kesh (ixtiyoriy)
+`NEXT_PUBLIC_ADMIN_CACHE=1` (`.env`, BUILD vaqtida o'qiladi → qiymat o'zgarsa `npm run build` qayta kerak) brauzer xotirasida
+kam o'zgaradigan GET ro'yxatlarni 60–120 soniya saqlaydi (`src/lib/cache.ts`: `/v1/me`, davolashlar, birliklar, kategoriya taxtasi,
+shifoxona tanlov ro'yxatlari). Har bir yozish (`sendJson`, fayl yuklash), kirish/chiqish va 401 keshni to'liq tozalaydi.
+To'lov, ball, bron, murojaat va yozuv-sahifalari keshlanmaydi. Standart `0` — o'chiq, xatti-harakat avvalgidek.

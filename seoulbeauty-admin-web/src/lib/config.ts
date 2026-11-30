@@ -40,3 +40,9 @@ export function loginUrl(): string {
 
 /** Build-time switch: 1 = the login page offers "forgot password" (the e-mail code flow; the server needs ADMIN_NEST_RESET=1 too). */
 export const NEST_RESET_ON = process.env.NEXT_PUBLIC_ADMIN_NEST_RESET === "1";
+
+/**
+ * Build-time switch: 1 = short in-memory cache for the rarely changing lists (see lib/cache.ts); anything else = every read goes
+ * to the server, as before. Payments, points, bookings and other per-record pages are never cached.
+ */
+export const CACHE_ON = process.env.NEXT_PUBLIC_ADMIN_CACHE === "1";
