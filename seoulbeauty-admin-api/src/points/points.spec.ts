@@ -278,7 +278,7 @@ describe('admin API: points page', () => {
       balanceBefore: 3500, balanceAfter: 3000, pointId: 90, createdAt: '2026-11-30 11:00:00',
     });
     const q = roCalls.find((c) => c.sql.includes('ORDER BY a.created_at DESC'))!;
-    expect(q.values).toEqual(['kim01', 20, 20]);
+    expect(q.values).toEqual(['kim01', '%kim01%', '%kim01%', 20, 20]);
     expect(q.sql).not.toContain('kim01');
   });
 

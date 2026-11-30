@@ -1,4 +1,4 @@
-import { buildSettings, expiryOf, grantListQuery, MAX_GRANT_AMOUNT, pagingOf, planGrant, planSettings, planV2, buildTop, buildLedger} from './points.logic';
+import { grantCountQuery, buildSettings, expiryOf, grantListQuery, MAX_GRANT_AMOUNT, pagingOf, planGrant, planSettings, planV2, buildTop, buildLedger} from './points.logic';
 
 const basic = { enabled: true, signup_enabled: true, review_enabled: false, booking_enabled: true, signup_point: 1000, review_default_point: 500, booking_percent: 1.5, expire_days: 0 };
 const v2 = {
@@ -85,11 +85,18 @@ describe('points logic: helpers', () => {
     expect(pagingOf({ page: '3' })).toEqual({ page: 3, perPage: 20 });
     expect(pagingOf({ page: '-1' }).page).toBe(1);
     const q = grantListQuery('15', { page: 2, perPage: 20 });
-    expect(q.sql).toContain('(a.member_no = ? OR a.member_id = ?)');
-    expect(q.values).toEqual([15, '15', 20, 20]);
+    expect(q.sql).toContain('(a.member_no = ? OR a.member_id = ? OR m.mb_nick LIKE ? OR m.mb_email LIKE ?)');
+    expect(q.values).toEqual([15, '15', '%15%', '%15%', 20, 20]);
     const byId = grantListQuery("kim01' OR 1=1", { page: 1, perPage: 20 });
     expect(byId.sql).not.toContain('kim01');
     expect(byId.values[0]).toBe("kim01' OR 1=1");
+  });
+  it('searches the nickname and the e-mail by a part of them and escapes the wildcards', () => {
+    const q = grantListQuery('50%_a@b', { page: 1, perPage: 20 });
+    expect(q.sql).toContain('m.mb_nick LIKE ?');
+    expect(q.sql).toContain('LEFT JOIN g5_member m');
+    expect(q.values.slice(0, 3)).toEqual(['50%_a@b', '%50\\%\\_a@b%', '%50\\%\\_a@b%']);
+    expect(grantCountQuery('민지').sql).toContain('LEFT JOIN g5_member m');
   });
 });
 

@@ -202,22 +202,31 @@ export const topQuery = (limit: number): Query => ({
   values: [limit],
 });
 
-/** The member filter of the audit list: digits match the member number as well as the login id. */
+/** LIKE pattern for "contains": the wildcards of the typed text are escaped so they match themselves. */
+const containing = (s: string): string => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/**
+ * The member filter of the audit list: the login id matches exactly, the nickname and the e-mail match by a part of them, and digits also
+ * match the member number. The nickname and the e-mail come from the member table, joined as `m` (the audit table is `a`).
+ */
 function auditWhere(member: string): Query {
   const m = member.trim();
   if (m === '') return { sql: '1 = 1', values: [] };
-  return /^\d{1,10}$/.test(m) ? { sql: '(member_no = ? OR member_id = ?)', values: [Number(m), m] } : { sql: 'member_id = ?', values: [m] };
+  const like = containing(m);
+  return /^\d{1,10}$/.test(m)
+    ? { sql: '(a.member_no = ? OR a.member_id = ? OR m.mb_nick LIKE ? OR m.mb_email LIKE ?)', values: [Number(m), m, like, like] }
+    : { sql: '(a.member_id = ? OR m.mb_nick LIKE ? OR m.mb_email LIKE ?)', values: [m, like, like] };
 }
+const AUDIT_FROM = 'FROM gangnamunni_point_admin_audit a LEFT JOIN g5_member m ON m.mb_no = a.member_no';
 export const grantCountQuery = (member: string): Query => {
   const w = auditWhere(member);
-  return { sql: `SELECT COUNT(*) AS cnt FROM gangnamunni_point_admin_audit WHERE ${w.sql}`, values: w.values };
+  return { sql: `SELECT COUNT(*) AS cnt ${AUDIT_FROM} WHERE ${w.sql}`, values: w.values };
 };
 export const grantListQuery = (member: string, p: Paging): Query => {
   const w = auditWhere(member);
   return {
     sql: `SELECT a.id, a.admin_id, a.admin_username, a.admin_role, a.member_no, a.member_id, m.mb_nick, m.mb_email, a.direction, a.amount, a.reason, a.balance_before, a.balance_after, a.point_id, a.created_at
-          FROM gangnamunni_point_admin_audit a LEFT JOIN g5_member m ON m.mb_no = a.member_no
-          WHERE ${w.sql.replace(/\bmember_no\b/g, 'a.member_no').replace(/\bmember_id\b/g, 'a.member_id')} ORDER BY a.created_at DESC, a.id DESC LIMIT ?, ?`,
+          ${AUDIT_FROM} WHERE ${w.sql} ORDER BY a.created_at DESC, a.id DESC LIMIT ?, ?`,
     values: [...w.values, offsetOf(p), p.perPage],
   };
 };
