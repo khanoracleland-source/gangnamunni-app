@@ -1706,3 +1706,11 @@ The bell in the top bar and the page `/admin-next/alerts` (not in the menu). Tab
 `POST /v1/alerts/purge` body `{"days": n}` (whole number 1..3650, default 30; anything else = 400 `bad_days`) deletes only the signed-in admin's alerts that are read and older than n days.
 The write user gets table-level `DELETE` on `gangnamunni_notifications` (the one exception to the "no INSERT / DELETE" check of section 7); the code limits it to the admin's own read rows.
 Links in alerts are followed only when relative; others are dropped by the API.
+
+## 34. Admin sidebar stars (`ADMIN_MENU_FAVORITES_ENABLED`; each admin has their own)
+A star in front of each page of the sidebar; a starred page moves to the "주요 메뉴" group at the top. The stars live in the tables of the old admin (`gangnamunni_admin_menu_favorites`, `gangnamunni_admin_menu_favorite_state`), so the old and the new panel show the same stars.
+1. The tables are made by the PHP panel: `SHOW TABLES LIKE 'gangnamunni_admin_menu_favorite%';` must show both (if not, open any page of the old admin once).
+2. Run `deploy/sql/menu_favorites_grants.sql` as the DB admin (both hosts, 127.0.0.1 and localhost).
+3. `ADMIN_MENU_FAVORITES_ENABLED=1` in `.env`, restart the service. Anything but 1 = off: routes answer 404 and the sidebar shows no stars.
+4. Routes: `GET /v1/menu/favorites` -> `{ keys }` (in the order starred); `POST /v1/menu/favorites/toggle` `{ "menuKey": "points" }` -> `{ favorite, menuKey }` (needs the CSRF header; the key is `[a-z0-9_]`, 1..80, else 400 `bad_menu_key`; at most 100 stars per admin, else 409 `too_many`; 503 `not_ready` while the tables or GRANTs are missing).
+An admin who never starred anything sees the defaults `hospitals`, `bookings`, `booking_revenue` (nothing is written for that); the first toggle stores them (sort 10, 20, 30) and then toggles, as the old admin does. The API checks only the form of the key, not whether the admin may open that page: the sidebar shows a starred page only if the admin can open it.
