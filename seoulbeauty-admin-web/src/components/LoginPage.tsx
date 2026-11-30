@@ -10,21 +10,21 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
 /** The panel's own sign-in: login id and password, nothing else. */
-export default function LoginPage({ next, justSignedOut }: { next: string; justSignedOut: boolean }) {
+export default function LoginPage({ next, justSignedOut, skipAuto }: { next: string; justSignedOut: boolean; skipAuto: boolean }) {
   const t = useT();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<"login" | "reset">("login");
-  const [checking, setChecking] = useState(!justSignedOut);
+  const [checking, setChecking] = useState(!skipAuto);
   const [error, setError] = useState<{ key: MessageKey; minutes?: number } | null>(null);
   const userRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
 
   // Somebody who is signed in already goes straight on; the form is shown while the answer is awaited only if it is slow.
   useEffect(() => {
-    if (justSignedOut) return;
+    if (skipAuto) return;
     const ac = new AbortController();
     isSignedIn(ac.signal).then((yes) => {
       if (ac.signal.aborted) return;
@@ -32,7 +32,7 @@ export default function LoginPage({ next, justSignedOut }: { next: string; justS
       else setChecking(false);
     });
     return () => ac.abort();
-  }, [justSignedOut, next]);
+  }, [skipAuto, next]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

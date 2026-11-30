@@ -1,5 +1,5 @@
 import { getJson } from "./api";
-import { BASE_PATH, LOGIN_OUT_URL } from "./config";
+import { BASE_PATH, LOGIN_OUT_URL, PHP_BASE_URL } from "./config";
 
 export type SignInResult =
   | { ok: true }
@@ -55,13 +55,14 @@ export async function isSignedIn(signal?: AbortSignal): Promise<boolean> {
   return (res.data as { loggedIn?: unknown } | null)?.loggedIn === true;
 }
 
-/** Where to go after signing in: only an address inside this panel (never the login page itself, never another site). */
+/** Where to go after signing in: only an address of this panel or of the old admin on this site (never the login page itself, never another site). */
 export function safeNext(raw: string | undefined): string {
   const home = `${BASE_PATH}/`;
   if (!raw) return home;
-  if (!raw.startsWith(`${BASE_PATH}/`) || raw.startsWith("//") || raw.includes("\\") || /[\u0000-\u001f]/.test(raw)) return home;
+  if (raw.startsWith("//") || raw.includes("\\") || /[\u0000-\u001f]/.test(raw)) return home;
   if (raw.startsWith(`${BASE_PATH}/login`)) return home;
-  return raw;
+  if (raw.startsWith(`${BASE_PATH}/`) || raw.startsWith(PHP_BASE_URL)) return raw;
+  return home;
 }
 
 export type ResetFail = "invalid" | "blocked" | "unavailable" | "network";

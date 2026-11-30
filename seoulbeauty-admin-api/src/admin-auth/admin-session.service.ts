@@ -73,11 +73,12 @@ export class AdminSessionService {
   async fromCookie(cookie: string | undefined): Promise<AdminSession> {
     // Without a cookie nobody can be signed in: do not bother PHP.
     if (!cookie || !cookie.trim()) return ANONYMOUS;
-    // The panel's own session first; a cookie it does not know falls through to the PHP session (the transition).
+    // With the panel's own sessions on, they are the ONLY sessions: the PHP session is never asked, so the two logins are fully separate.
+    // (The PHP admin, when opened, takes the panel's session over by itself: see admin_login_from_nest in includes/admin_auth.php.)
     if (this.nest && nestSessionsEnabled()) {
       const token = tokenFromCookie(cookie);
       const admin = token ? await this.nest.lookup(token) : null;
-      if (admin) return { loggedIn: true, admin };
+      return admin ? { loggedIn: true, admin } : ANONYMOUS;
     }
     const key = createHash('sha256').update(cookie).digest('hex');
     const now = Date.now();

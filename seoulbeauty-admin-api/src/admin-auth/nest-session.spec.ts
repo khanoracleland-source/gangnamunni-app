@@ -31,3 +31,13 @@ describe('nest-session helpers', () => {
     expect(l.blocked('2.2.2.2', 'b')).toBe(0);
   });
 });
+
+import { cleanupAuthTables } from './admin-auth-cleanup';
+describe('cleanupAuthTables', () => {
+  it('deletes only rows past the keep period, with bound values', async () => {
+    const q = jest.fn(async () => [{ affectedRows: 3 }, []]);
+    expect(await cleanupAuthTables({ query: q })).toEqual({ sessions: 3, codes: 3 });
+    expect(q.mock.calls[0]).toEqual([expect.stringContaining('DELETE FROM gangnamunni_admin_sessions'), [7, 7]]);
+    expect(q.mock.calls[1]).toEqual([expect.stringContaining('DELETE FROM gangnamunni_admin_reset_codes'), [7]]);
+  });
+});

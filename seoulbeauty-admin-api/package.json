@@ -10,7 +10,8 @@
     "test": "jest",
     "notifications-scheduled": "node --env-file-if-exists=.env dist/notifications-scheduled.cli.js",
     "notifications-cleanup": "node --env-file-if-exists=.env dist/notifications-cleanup.cli.js",
-    "points-backfill": "node --env-file-if-exists=.env dist/points-backfill.cli.js"
+    "points-backfill": "node --env-file-if-exists=.env dist/points-backfill.cli.js",
+    "auth-cleanup": "node --env-file-if-exists=.env dist/admin-auth-cleanup.cli.js"
   },
   "engines": {
     "node": ">=22.9"

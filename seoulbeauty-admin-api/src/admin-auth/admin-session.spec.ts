@@ -19,3 +19,22 @@ describe('parseAdminSession', () => {
     expect(parseAdminSession(body)).toBeNull();
   });
 });
+
+describe('AdminSessionService with the panel sessions on', () => {
+  const { AdminSessionService } = jest.requireActual('./admin-session.service') as typeof import('./admin-session.service');
+  afterEach(() => { delete process.env.ADMIN_NEST_SESSIONS; jest.restoreAllMocks(); });
+
+  it('never asks PHP: a known token signs in, an unknown one is anonymous', async () => {
+    process.env.ADMIN_NEST_SESSIONS = '1';
+    const admin = { id: 1, username: 'a', name: 'A', role: 'super_admin', hospitalId: null };
+    const { newToken } = jest.requireActual('./nest-session') as typeof import('./nest-session');
+    const good = newToken();
+    const store = { lookup: jest.fn(async (t: string) => (t === good ? admin : null)) };
+    const fetchSpy = jest.spyOn(globalThis, 'fetch');
+    const svc = new AdminSessionService(store as never);
+    expect(await svc.fromCookie(`sb_admin_sid=${good}`)).toEqual({ loggedIn: true, admin });
+    expect(await svc.fromCookie(`sb_admin_sid=${newToken()}; PHPSESSID=abc`)).toEqual({ loggedIn: false, admin: null });
+    expect(await svc.fromCookie('PHPSESSID=abc')).toEqual({ loggedIn: false, admin: null });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

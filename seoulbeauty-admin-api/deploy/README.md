@@ -1719,3 +1719,27 @@ An admin who never starred anything sees the defaults `hospitals`, `bookings`, `
 
 Order: (1) run `deploy/sql/points_engine.sql` as the DB admin (lots tables, grants, `v2_schema_version=1`); (2) build, then `npm run points-backfill -- --dry-run` and, when the check is clean, `npm run points-backfill` (rebuilds the lots of every member from the ledger and sets `lots_ready=1`); (3) set `ADMIN_REVIEWS_POINTS=1` and `ADMIN_BOOKINGS_POINTS=1` in this API's `.env`, and `APP_POINTS_SIGNUP=1` in the app API's `.env`; (4) restart both services.
 The amounts come from the points settings screen (master switch, sign-up / review points, booking percent, expiry days). Every earning is idempotent (one per sign-up, review, booking) and best effort: a failure is logged and never blocks the review, booking or sign-up itself.
+
+## Admin sign-in with the panel's own sessions (`ADMIN_NEST_SESSIONS`, `ADMIN_NEST_RESET`)
+
+The panel signs admins in by itself (`/admin-next/login`), fully apart from the PHP admin's login. With `ADMIN_NEST_SESSIONS=1` the API never asks PHP who
+is signed in; a PHP session cookie means nothing to it. The old PHP admin opens with the panel's session (see "Old admin" below). Everything is off by default.
+
+1. **Database (as the DB admin, once):** run `deploy/sql/admin_sessions.sql` (not in git). It creates `gangnamunni_admin_sessions` and
+   `gangnamunni_admin_reset_codes` and gives the write user `sb_admin_rw` the minimum: read the account columns it needs, `UPDATE (password, cred_epoch)` on
+   `gangnamunni_admins`, and `DELETE` on the two new tables (cleanup).
+2. **API `.env`:** `ADMIN_NEST_SESSIONS=1`; optional `ADMIN_SESSION_IDLE_HOURS=24` (idle limit) and `ADMIN_SESSION_ABSOLUTE_DAYS=30` (longest life from sign-in,
+   however active the admin is); `DB_RW_USER`/`DB_RW_PASSWORD` must be set. Restart `seoulbeauty-admin-api`.
+3. **Forgot password (optional):** `ADMIN_NEST_RESET=1`, `SMTP_PASSWORD` (the same Mailcow account the app uses; `SMTP_HOST/PORT/USER/FROM_NAME` have the same defaults).
+   An admin account needs an e-mail on it to receive a code.
+4. **Web `.env`, then rebuild:** `NEXT_PUBLIC_ADMIN_NEST_LOGIN=1` (and `NEXT_PUBLIC_ADMIN_NEST_RESET=1` for the forgot-password link). These are read at build time.
+5. **Old PHP admin (the bridge):** in the Apache vhost of the site add `SetEnv ADMIN_NEST_LOGIN 1` (and, when the idle limit is not 24 h, the same `SetEnv ADMIN_SESSION_IDLE_HOURS`), reload Apache.
+   With it on: `dashboard.php` no longer shows its own login form (a signed-out visitor is sent to `/admin-next/login` and comes back to the page they wanted),
+   a PHP admin page opens for anybody who has a live panel session (the PHP session is made from it and is tied to it), and logging out on either side ends both.
+   Hospital accounts that come in through the Gnuboard SSO keep working as before.
+6. **Cleanup (cron, daily):** `cd seoulbeauty-admin-api && npm run auth-cleanup`. Rows are kept 7 days after they stop being usable.
+
+Answers of the sign-in routes: `POST /v1/auth/login` 200 / 400 / 401 (wrong ID or password, one answer for both) / 403 `role_not_allowed` / 429 (with `Retry-After`) / 503;
+`POST /v1/auth/logout`; `GET /v1/auth/session`. Reset: `POST /v1/auth/reset/request|verify|confirm` (404 unless `ADMIN_NEST_RESET=1`).
+
+Rollback: set `ADMIN_NEST_SESSIONS=0` (API) and remove `SetEnv ADMIN_NEST_LOGIN` (Apache); the PHP login and the PHP session check work again at once.
