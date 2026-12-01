@@ -826,6 +826,9 @@ export type HospitalTreatment = {
   imageCount: number;
   pendingImageCount: number;
   questionCount: number;
+  /** Hospital packages that hold this treatment (only sent while the packages switch is on): how many, and the newest names. */
+  packageCount?: number;
+  packageNames?: string[];
   /** The question texts in their order. Only sent to an admin who may edit them while the question window is on; otherwise undefined. */
   questions?: string[];
 };
@@ -885,6 +888,8 @@ function treatmentItem(raw: unknown): HospitalTreatment {
     imageCount: num(d.imageCount),
     pendingImageCount: num(d.pendingImageCount),
     questionCount: num(d.questionCount),
+    packageCount: typeof d.packageCount === "number" ? num(d.packageCount) : undefined,
+    packageNames: Array.isArray(d.packageNames) ? d.packageNames.filter((n): n is string => typeof n === "string") : undefined,
     questions: Array.isArray(d.questions) ? d.questions.filter((q): q is string => typeof q === "string") : undefined,
   };
 }

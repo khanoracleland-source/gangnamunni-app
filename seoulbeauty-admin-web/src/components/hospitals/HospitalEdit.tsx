@@ -160,8 +160,6 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
   const [treatmentsOpened, setTreatmentsOpened] = useState(false);
   if (open.treatments && !treatmentsOpened) setTreatmentsOpened(true);
   const [packageSummary, setPackageSummary] = useState<{ count: number; attention: number } | undefined>(undefined);
-  const [packagesOpened, setPackagesOpened] = useState(false);
-  if (open.packages && !packagesOpened) setPackagesOpened(true);
 
   const patch = useMemo(() => buildPatch(original, draft), [original, draft]);
   const patchKeys = Object.keys(patch);
@@ -473,7 +471,7 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
         >
           <HospitalPackages
             hospitalId={hospital.id}
-            opened={packagesOpened}
+            active={open.packages}
             onChange={setPackageSummary}
             onUnauthorized={() => {
               leaving.current = true;

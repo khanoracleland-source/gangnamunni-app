@@ -25,8 +25,8 @@ import { useT } from "@/lib/locale";
 
 type Props = {
   hospitalId: number;
-  /** The card has been opened once: the packages are read then, not before. */
-  opened: boolean;
+  /** The card is unfolded: the packages are read again each time it is opened (treatments or prices may have changed meanwhile). */
+  active: boolean;
   /** Told whenever the list is known: the count and how many packages need attention (shown on the folded card). */
   onChange: (summary: { count: number; attention: number }) => void;
   onUnauthorized: () => void;
@@ -43,7 +43,7 @@ const WARNING_KEYS: Record<PackageWarning, MessageKey> = {
  * warnings and (for an admin who may manage them) the switch, edit and delete. Every action is its own request,
  * saved at once; the hospital form's own changes are never touched.
  */
-export default function HospitalPackages({ hospitalId, opened, onChange, onUnauthorized }: Props) {
+export default function HospitalPackages({ hospitalId, active, onChange, onUnauthorized }: Props) {
   const t = useT();
   // null = not answered yet.
   const [load, setLoad] = useState<{ set: PackageSet } | { failed: true } | null>(null);
@@ -64,17 +64,23 @@ export default function HospitalPackages({ hospitalId, opened, onChange, onUnaut
     onUnauthorizedRef.current = onUnauthorized;
   });
 
+  // Read at once (the folded card shows how many packages need attention), and again whenever the card is unfolded.
+  const loaded = useRef(false);
   useEffect(() => {
-    if (!opened) return;
+    // folding the card needs no new read
+    if (!active && loaded.current) return;
     const controller = new AbortController();
     void hospitalPackages(hospitalId, controller.signal).then((res) => {
       if (controller.signal.aborted) return;
-      if (res.ok) setLoad({ set: res.data });
-      else if (res.status === 401) onUnauthorizedRef.current();
-      else setLoad({ failed: true });
+      if (res.ok) {
+        loaded.current = true;
+        setLoad({ set: res.data });
+      } else if (res.status === 401) onUnauthorizedRef.current();
+      // a failed silent re-read keeps the list that is on screen
+      else setLoad((prev) => (prev && "set" in prev ? prev : { failed: true }));
     });
     return () => controller.abort();
-  }, [opened, hospitalId, tries]);
+  }, [active, hospitalId, tries]);
 
   const set = load && "set" in load ? load.set : null;
   const count = set?.items.length;
@@ -84,6 +90,7 @@ export default function HospitalPackages({ hospitalId, opened, onChange, onUnaut
   }, [count, attention]);
 
   const retry = () => {
+    loaded.current = false;
     setLoad(null);
     setTries((n) => n + 1);
   };

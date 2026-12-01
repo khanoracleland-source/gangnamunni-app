@@ -5076,7 +5076,7 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
 .pkg-dialog__val { font-size: 20px; line-height: 44px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pkg-dialog__val--disc { color: var(--fall); }
 .pkg-dialog__money { position: relative; }
-.pkg-dialog__num { width: 100%; padding-right: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.pkg-dialog__money .pkg-dialog__num { width: 100%; padding-right: 56px; text-align: right; font-variant-numeric: tabular-nums; }
 .pkg-dialog__unit { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); color: var(--muted); font-size: 13px; pointer-events: none; }
 .pkg-dialog__fail { display: flex; align-items: flex-start; gap: var(--s-2); margin: 12px 0 0; color: var(--down); font-size: 13px; line-height: 20px; font-weight: 600; }
 .pkg-dialog__fail .icon { flex: none; margin-top: 2px; }
@@ -5098,3 +5098,10 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
   .pkg-dialog[open] { animation: pkg-dialog-in 200ms var(--ease); }
   @keyframes pkg-dialog-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 }
+
+/* Confirm window: a warning that does not stop the action, with the packages that hold the treatment as chips. */
+.dialog__warn { display: grid; gap: var(--s-2); margin-top: 14px; }
+.dialog__warn .notice { margin-bottom: 0; padding: 10px 14px; border-radius: var(--r-md); font-size: 13px; line-height: 1.5; }
+.dialog__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dialog__chips li { max-width: 100%; padding: 0 10px; border: 1px solid var(--control-line); border-radius: var(--r-pill); font-size: 13px; line-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog__chips .dialog__chips-more { border-color: transparent; background: var(--surface-2); color: var(--muted); }

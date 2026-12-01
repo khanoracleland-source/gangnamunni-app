@@ -351,6 +351,15 @@ export default function HospitalTreatments({ hospitalId, opened, onChange, image
         confirmLabel: t("h.e.tr.rm.confirm"),
         cancelLabel: t("h.e.tr.rm.cancel"),
         focus: "cancel",
+        // the treatment is in hospital packages: told, never held back (the package keeps it and marks it "not assigned")
+        warning:
+          confirmFor.packageCount && confirmFor.packageCount > 0
+            ? {
+                text: t("h.e.tr.rm.pkgWarn"),
+                chips: confirmFor.packageNames ?? [],
+                more: confirmFor.packageCount > (confirmFor.packageNames?.length ?? 0) ? t("h.e.tr.rm.pkgMore", { n: confirmFor.packageCount - (confirmFor.packageNames?.length ?? 0) }) : undefined,
+              }
+            : undefined,
       }
     : null;
 

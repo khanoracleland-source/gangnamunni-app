@@ -20,6 +20,8 @@ export type ConfirmSpec = {
   confirmTone?: "primary" | "reject";
   /** Replaces the working text of the confirm button while `busy`. */
   busyLabel?: string;
+  /** A yellow warning that does not stop the action, with names shown as chips (e.g. the packages that hold a treatment). */
+  warning?: { text: string; chips: string[]; more?: string };
 };
 
 /** Asks before something happens. Native <dialog>: Esc, focus trap and return of focus come with it; while `busy` it cannot be dismissed. */
@@ -80,6 +82,17 @@ export default function ConfirmDialog({
           {spec.name ? <p className="dialog__text dialog__text--strong" translate="no">{spec.name}</p> : null}
           <p className="dialog__text">{spec.body}</p>
           {spec.note ? <p className="dialog__text">{spec.note}</p> : null}
+          {spec.warning ? (
+            <div className="dialog__warn">
+              <Notice tone="warn" icon="alert">{spec.warning.text}</Notice>
+              <ul className="dialog__chips">
+                {spec.warning.chips.map((chip, i) => (
+                  <li key={`${i}-${chip}`} title={chip}>{chip}</li>
+                ))}
+                {spec.warning.more ? <li className="dialog__chips-more">{spec.warning.more}</li> : null}
+              </ul>
+            </div>
+          ) : null}
           {error ? (
             <div className="dialog__err">
               <Notice tone="warn" icon="alert">{error}</Notice>
