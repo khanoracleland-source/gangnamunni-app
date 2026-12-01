@@ -94,15 +94,6 @@ const MENU: MenuGroup[] = [
     ],
   },
   {
-    key: "register",
-    label: L("등록 관리", "Registration"),
-    icon: "userPlus",
-    items: [
-      legacy("staff_wizard", "admin_staff_wizard.php", "직원 등록 마법사", "Add-staff wizard", "userPlus"),
-      legacy("appointment_wizard", "admin_appointment_wizard.php", "예약 등록 마법사", "Add-booking wizard", "calendar"),
-    ],
-  },
-  {
     key: "treatment_mgmt",
     label: L("시술 관리", "Treatment management"),
     icon: "heart",
@@ -111,17 +102,6 @@ const MENU: MenuGroup[] = [
       // Becomes a page of this panel (super admin only) once the server has the treatment master switched on.
       { ...legacy("treatment_master", "admin_treatments.php", "시술 마스터 관리", "Treatment master list", "heart"), superOnly: true },
       { key: "home_categories", label: L("홈 카테고리 관리", "Home categories"), icon: "tag", status: "new", href: "/categories", superOnly: true, requires: "categoryBoard" },
-      legacy("hospital_treatments", "admin_hospital_treatments.php", "병원별 시술 배정 · 이미지 검수", "Assign treatments to hospitals and review images", "image"),
-      legacy("treatment_packages", "admin_treatment_packages.php", "시술 패키지 관리", "Treatment packages", "collection"),
-    ],
-  },
-  {
-    key: "excel",
-    label: L("엑셀 관리", "Excel management"),
-    icon: "sheet",
-    items: [
-      legacy("excel_import", "admin_excel_import_wizard.php", "엑셀 대량 등록", "Bulk upload via Excel", "sheet"),
-      legacy("excel_export", "admin_excel_export.php", "데이터 검색/다운로드", "Search and download data", "sheet"),
     ],
   },
   {
@@ -131,58 +111,11 @@ const MENU: MenuGroup[] = [
     items: [{ key: "members", label: L("회원 관리", "Members"), icon: "people", status: "legacy", href: `${LEGACY}admin_members.php`, superOnly: true }],
   },
   {
-    key: "report_block",
-    label: L("신고/차단 관리", "Reports and blocking"),
-    icon: "shield",
-    items: [
-      legacy("content_reports", "admin_content_reports.php", "신고 관리", "Reports", "alert"),
-      legacy("blocked_users", "admin_blocked_users.php", "차단 관리", "Blocked users", "lock"),
-      legacy("terms", "terms_of_service.php", "이용약관", "Terms of service", "sheet"),
-      legacy("guidelines", "community_guidelines.php", "커뮤니티 가이드라인", "Community guidelines", "sheet"),
-    ],
-  },
-  {
     key: "customer_service",
     label: L("고객 서비스", "Customer service"),
     icon: "headset",
     items: [
-      legacy("faq", "admin_faq.php", "FAQ 관리", "FAQ", "help"),
-      legacy("qna", "admin_qna.php", "Q&A 관리", "Q&A", "help"),
-      legacy("coupons", "admin_coupons.php", "쿠폰 관리", "Coupons", "tag"),
       { ...legacy("points", "admin_points.php", "포인트 관리", "Points", "coin"), superOnly: true },
-      legacy("membership", "admin_membership.php", "회원등급 관리", "Membership levels", "star"),
-      legacy("rankings", "admin_rankings.php", "병원 랭킹 관리", "Hospital rankings", "chart"),
-      legacy("hospital_news", "admin_hospital_news.php", "병원 소식 관리", "Hospital news", "sheet"),
-    ],
-  },
-  {
-    key: "mailserver",
-    label: L("메일 관리", "Mail management"),
-    icon: "mail",
-    items: [
-      legacy("admin_mail", "admin_mail.php", "메일 관리", "Mail", "mail"),
-      legacy("mail_templates", "admin_mail_templates.php", "상용구 관리", "Canned replies", "sheet"),
-      legacy("mail_signatures", "admin_mail_signatures.php", "서명 관리", "Signatures", "sheet"),
-      legacy("mail_accounts", "admin_mail_accounts.php", "계정 설정", "Account settings", "gear"),
-    ],
-  },
-  {
-    key: "site_settings",
-    label: L("사이트 설정", "Site settings"),
-    icon: "gear",
-    items: [
-      legacy("site_settings_main", "admin_site_settings.php", "통합 설정", "General settings", "gear"),
-      legacy("theme", "admin_theme.php", "테마 설정", "Theme settings", "gear"),
-      legacy("theme_advanced", "admin_theme_advanced.php", "고급 테마 관리", "Advanced theme settings", "gear"),
-      legacy("theme_wizard", "admin_theme_wizard.php", "테마 설정 마법사", "Theme setup wizard", "gear"),
-      legacy("design_mode", "admin_design_mode.php", "디자인 모드 설정", "Design mode", "gear"),
-      legacy("industry", "admin_industry.php", "업종 프리셋 전환", "Switch industry preset", "gear"),
-      legacy("map_settings", "admin_map_settings.php", "지도 API 설정", "Map API settings", "gear"),
-      legacy("navigation", "admin_navigation.php", "네비게이션 관리", "Navigation", "gear"),
-      legacy("nav_settings", "admin_nav_settings.php", "하단 탭 설정 (실제 반영)", "Bottom tab settings (applied live)", "gear"),
-      legacy("editor_settings", "admin_editor_settings.php", "에디터 설정", "Editor settings", "gear"),
-      legacy("maintenance", "admin_maintenance.php", "점검 모드 관리", "Maintenance mode", "gear"),
-      legacy("upgrade", "admin_upgrade_plan.php", "확장 계획", "Expansion plan", "gear"),
     ],
   },
   {
@@ -191,21 +124,7 @@ const MENU: MenuGroup[] = [
     icon: "shield",
     items: [
       legacy("admin_accounts", "admin_admins.php", "관리자 관리", "Admins", "shield"),
-      legacy("admins", "admin_hospital_suspension.php", "병원 정지/요금 관리", "Hospital suspension and fees", "lock"),
-      legacy("grade_permissions", "admin_grade_permissions.php", "등급별 기능 관리", "Permissions by level", "check"),
       { ...legacy("send_notification", "admin_send_notification.php", "회원 푸시 발송", "Send push to members", "phone"), superOnly: true },
-    ],
-  },
-  {
-    key: "cpv_group",
-    label: L("CPV 과금 관리", "CPV billing"),
-    icon: "coin",
-    items: [
-      legacy("cpv_settings", "admin_cpv_settings.php", "CPV 단가 설정", "CPV price settings", "gear"),
-      legacy("cpv_wallet", "admin_wallet.php", "지갑 관리", "Wallets", "card"),
-      legacy("cpv_rates", "admin_cpv_rates.php", "CPV 단가 규칙 관리", "CPV price rules", "coin"),
-      legacy("cpv_dashboard", "admin_cpv_dashboard.php", "CPV 대시보드", "CPV dashboard", "chart"),
-      legacy("cpv_settlement", "admin_settlement.php", "CPV 정산 보고서", "CPV settlement report", "sheet"),
     ],
   },
   {
@@ -213,15 +132,6 @@ const MENU: MenuGroup[] = [
     label: L("결제 관리", "Payments"),
     icon: "card",
     items: [legacy("booking_revenue", "admin_booking_revenue.php", "예약 결제", "Booking payments", "card")],
-  },
-  {
-    key: "app_download_group",
-    label: L("앱 다운로드", "App download"),
-    icon: "phone",
-    items: [
-      legacy("app_patient", "admin_app_downloads.php?app=patient", "서울미녀", "Seoul Beauty", "phone"),
-      legacy("app_admin", "admin_app_downloads.php?app=admin", "서울미녀 파트너", "Seoul Beauty Partner", "phone"),
-    ],
   },
 ];
 
