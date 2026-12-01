@@ -9,6 +9,7 @@ import { bookableDays, dday, formatDateTime, koTopic, parseDay, priceRange, time
 import { BASE_PATH } from "@/lib/phpLink";
 import BottomSheet, { type BottomSheetHandle } from "./BottomSheet";
 import LoginPrompt from "./LoginPrompt";
+import { SWIPE_TAB_EVENT } from "./useSwipeNav";
 import styles from "./Booking.module.css";
 
 export interface BookingParams {
@@ -236,6 +237,17 @@ function BookingForm({ ctx, p, title, back, leave, change }: { ctx: BookingConte
   };
   const jumpMonth = (m: string) => scrollToDay(days.findIndex((d) => d.slice(0, 7) === m), "smooth");
   useEffect(() => { scrollToDay(days.indexOf(date), "auto"); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the initial position only (a changed booking's date can be weeks away)
+
+  // swipe right on the form = the back button (useSwipeNav); the later steps and open sheets keep their own back
+  useEffect(() => {
+    const onSwipe = (e: Event) => {
+      if ((e as CustomEvent<{ step: number }>).detail.step >= 0 || stage !== null || sheet || optOpen || busy) return;
+      e.preventDefault();
+      leave();
+    };
+    window.addEventListener(SWIPE_TAB_EVENT, onSwipe);
+    return () => window.removeEventListener(SWIPE_TAB_EVENT, onSwipe);
+  }, [stage, sheet, optOpen, busy, leave]);
 
   // ---- 05-10 이대로 예약을 진행할까요? (05-11 success sheet opens over it) ----
   if (stage === "confirm" || stage === "success") {

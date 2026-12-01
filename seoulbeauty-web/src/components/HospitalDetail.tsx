@@ -20,6 +20,7 @@ import starIcon from "@/assets/icons/star.png";
 import trophyIcon from "@/assets/icons/trophy.png";
 import shareIcon from "@/assets/icons/share.png";
 import { addrDistrict } from "./HospitalCard";
+import { SWIPE_TAB_EVENT } from "./useSwipeNav";
 
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 // design 04-01 tab order: 홈 · 의료진 · 시술목록 · 시술후기
@@ -98,6 +99,32 @@ export default function HospitalDetail({ id, initial, initialTab = "home", treat
   const [seen, setSeen] = useState<DetailTab[]>([initialTab]);
   const [consultOpen, setConsultOpen] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
+  const selectTab = (t: DetailTab) => {
+    setTab(t);
+    setSeen((s) => (s.includes(t) ? s : [...s, t]));
+    if (t === "treatments") qc.prefetchQuery({ queryKey: qk.treatments(id), queryFn: () => api.treatments(id) });
+    if (t === "doctors") qc.prefetchQuery({ queryKey: qk.doctors(id), queryFn: () => api.doctors(id) });
+    try {
+      const u = new URL(window.location.href);
+      if (t === "home") u.searchParams.delete("tab"); else u.searchParams.set("tab", t);   // treatment_id stays in the URL
+      window.history.replaceState(window.history.state, "", u);
+    } catch { /* ignore */ }
+  };
+
+  // swipe between the tabs (useSwipeNav): 홈 → 의료진 → 시술목록 → 시술후기. Past either end the swipe is left for the page-level handler.
+  useEffect(() => {
+    const onSwipe = (e: Event) => {
+      const order = Object.keys(TAB_LABEL) as DetailTab[];
+      const to = order.indexOf(tab) + (e as CustomEvent<{ step: number }>).detail.step;
+      if (to < 0 || to >= order.length) return;
+      e.preventDefault();
+      selectTab(order[to]);
+    };
+    window.addEventListener(SWIPE_TAB_EVENT, onSwipe);
+    return () => window.removeEventListener(SWIPE_TAB_EVENT, onSwipe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, id]);
+
   const showToast = useToast();
   // 상담 is for members: a guest is sent to the login page (and back here) before the sheet opens
   const requireLogin = useRequireLogin();
@@ -159,17 +186,6 @@ export default function HospitalDetail({ id, initial, initialTab = "home", treat
     }
     try { await navigator.clipboard.writeText(url); showToast("링크를 복사했습니다."); }
     catch { showToast("링크를 복사하지 못했습니다."); }
-  };
-  const selectTab = (t: DetailTab) => {
-    setTab(t);
-    setSeen((s) => (s.includes(t) ? s : [...s, t]));
-    if (t === "treatments") qc.prefetchQuery({ queryKey: qk.treatments(id), queryFn: () => api.treatments(id) });
-    if (t === "doctors") qc.prefetchQuery({ queryKey: qk.doctors(id), queryFn: () => api.doctors(id) });
-    try {
-      const u = new URL(window.location.href);
-      if (t === "home") u.searchParams.delete("tab"); else u.searchParams.set("tab", t);   // treatment_id stays in the URL
-      window.history.replaceState(window.history.state, "", u);
-    } catch { /* ignore */ }
   };
 
   return (

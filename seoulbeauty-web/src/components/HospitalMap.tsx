@@ -134,7 +134,7 @@ export default function HospitalMap({ hospital: h }: Props) {
   if (!canShow) return null;
   return (
     <div className={styles.wrap}>
-      <div className={styles.mapBox}>
+      <div className={styles.mapBox} data-no-swipe>
         <div ref={box} className={styles.map} aria-label="병원 위치 지도" role="img" />
         {status === "loading" && <div className={`${styles.overlay} skeleton`} aria-hidden="true" />}
         {status === "error" && <div className={styles.overlay}>지도를 불러오지 못했습니다.</div>}

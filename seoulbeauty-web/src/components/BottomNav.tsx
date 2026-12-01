@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import homeOn from "@/assets/icons/home.png";
 import homeOff from "@/assets/icons/home-off.png";
 import hospitalOn from "@/assets/icons/hospital.png";
@@ -10,6 +10,7 @@ import communityOn from "@/assets/icons/community.png";
 import communityOff from "@/assets/icons/community-off.png";
 import myOn from "@/assets/icons/my.png";
 import myOff from "@/assets/icons/my-off.png";
+import { SWIPE_NAV, swipeBack, resetTab, tabTarget, useSwipeNav } from "./useSwipeNav";
 import styles from "./BottomNav.module.css";
 
 // Pilot: 홈, 병원, 커뮤니티 and 마이페이지 live in Next.js. The other tabs go to the PHP pages on the
@@ -76,18 +77,29 @@ function useTyping(pathname: string): boolean {
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const typing = useTyping(pathname);
+  useSwipeNav(pathname);
   if (NO_NAV.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
-  const activeIdx = items.findIndex((it) => (it.next === "/" ? pathname === "/" : pathname.startsWith(it.next)));
+  // a page reached from a tab but swiped back to another one (알림 → 홈) shows that other tab as the open one
+  const owner = SWIPE_NAV ? swipeBack(pathname) : undefined;
+  const isActive = (next: string) => (owner ? next === owner : next === "/" ? pathname === "/" : pathname.startsWith(next));
+  const activeIdx = items.findIndex((it) => isActive(it.next));
   return (
     <nav className={`${styles.nav} ${typing ? styles.typing : ""}`} aria-label="하단 메뉴" aria-hidden={typing || undefined}>
       {/* sliding pill: the nav stays mounted across pages, so changing the index animates it left/right */}
       <span className={styles.pill} aria-hidden style={{ transform: `translateX(calc(${Math.max(activeIdx, 0)} * (100% + 3px)))`, opacity: activeIdx < 0 ? 0 : 1 }} />
       {items.map((it) => {
-        const active = it.next === "/" ? pathname === "/" : pathname.startsWith(it.next);
+        const active = isActive(it.next);
         return (
           <Link key={it.label} href={it.next} className={`${styles.item} ${active ? styles.active : ""}`}
-            aria-current={active ? "page" : undefined}>
+            aria-current={active ? "page" : undefined}
+            onClick={SWIPE_NAV ? (e) => {
+              // tapping the open tab starts it over; another tab reopens with the state it had (filters, scroll)
+              if (active && pathname === it.next) { resetTab(it.next); return; }
+              const to = tabTarget(it.next);
+              if (to !== it.next) { e.preventDefault(); router.push(to); }
+            } : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={(active ? it.on : it.off).src} alt="" width={24} height={24} />
             <span>{it.label}</span>
