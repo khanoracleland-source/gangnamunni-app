@@ -201,11 +201,20 @@ describe('admin API: hospital packages (read)', () => {
       expect(r.status).toBe(200);
       expect(r.body.items.map((p: any) => p.id)).toEqual([1, 2]);
       const p = r.body.items[0];
-      expect(p).toMatchObject({ name: '윤곽 풀패키지', packagePrice: 45000, originalPrice: 52000, discountPercent: 13.5, isActive: true });
+      expect(p).toMatchObject({ name: '윤곽 풀패키지', packagePrice: 45000, originalPrice: 72000, storedOriginalPrice: 52000, discountPercent: 37.5, priceAboveTotal: false, hasUnassigned: false, isActive: true });
       // 10000 + the picked 100U option at 정가 50000 + 12000
       expect(p.currentTotal).toBe(72000);
       expect(p.treatments.map((t: any) => [t.treatmentId, t.option.effectivePrice, t.pickedKey, t.optionChanged])).toEqual([[10, 10000, null, false], [20, 50000, key100, false], [30, 12000, null, false]]);
       expect(r.body.items[1]).toMatchObject({ isActive: false, description: '' });
+    });
+    it('prices that went down below the package price raise priceAboveTotal; a released treatment raises hasUnassigned and keeps the stored total', async () => {
+      packages[0].package_price = 80000;
+      let r = await get('/v1/hospitals/12/packages', SUPER);
+      expect(r.body.items[0]).toMatchObject({ originalPrice: 72000, priceAboveTotal: true, hasUnassigned: false, discountPercent: 0 });
+      hts.find((h) => h.treatment_id === 30 && h.hospital_id === 12)!.is_active = 0;
+      r = await get('/v1/hospitals/12/packages', SUPER);
+      expect(r.body.items[0]).toMatchObject({ originalPrice: 52000, storedOriginalPrice: 52000, hasUnassigned: true, priceAboveTotal: true });
+      expect(r.body.items[0].treatments.find((t: any) => t.treatmentId === 30).assigned).toBe(false);
     });
     it('the stats count the live packages only', async () => {
       const r = await get('/v1/hospitals/12/packages', SUPER);

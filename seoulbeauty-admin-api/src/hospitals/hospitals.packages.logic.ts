@@ -295,6 +295,12 @@ export const availableTreatmentsQuery = (hospitalId: number): Query => ({
   values: [hospitalId],
 });
 
+/** Of these treatment ids, the ones whose master row is switched off (a package may not newly take them). */
+export const inactiveMasterQuery = (treatmentIds: number[]): Query =>
+  treatmentIds.length === 0
+    ? { sql: 'SELECT 1 AS none FROM DUAL WHERE 1 = 0', values: [] }
+    : { sql: `SELECT id FROM gangnamunni_treatment_master WHERE id IN (${placeholders(treatmentIds.length)}) AND is_active = 0`, values: treatmentIds };
+
 /**
  * Active assignments of the hospital with their price option rows (one row per option, one row for an assignment without options).
  * `treatmentIds` limits it to those treatments (an empty list gives nothing); null = all.
@@ -394,10 +400,16 @@ export interface PackageItem {
   name: string;
   description: string;
   packagePrice: number;
-  /** The total stored when the package was saved. */
+  /** The total of the treatments at today's prices (sum of the counted option's list price, else sale price). While some treatment has no current price (released, unpriced) it is the stored total. */
   originalPrice: number;
-  /** The total of the same treatments at today's prices (it differs from originalPrice when prices were edited afterwards). */
+  /** The total stored when the package was saved (it differs from originalPrice when prices were edited afterwards). */
+  storedOriginalPrice: number;
+  /** The sum of today's prices of the treatments that still have one (0 when none). */
   currentTotal: number;
+  /** The package price is above originalPrice (prices went down after the package was made): the admin has to lower it. */
+  priceAboveTotal: boolean;
+  /** Some treatment of the package is no longer registered (active) in the hospital. */
+  hasUnassigned: boolean;
   discountPercent: number;
   isActive: boolean;
   treatments: PackageTreatment[];
@@ -452,17 +464,24 @@ export function buildPackages(rows: Row[], itemRows: Row[], book: PriceBook): Pa
     byPackage.set(packageId, list);
   }
   return rows.map((r) => {
-    const originalPrice = num(r.original_price);
+    const storedOriginalPrice = num(r.original_price);
     const packagePrice = num(r.package_price);
     const treatments = byPackage.get(num(r.id)) ?? [];
+    const currentTotal = treatments.reduce((sum, t) => sum + (t.option?.effectivePrice ?? 0), 0);
+    // every treatment still has a price today: the total follows the prices; otherwise the stored total is all there is
+    const allPriced = treatments.length > 0 && treatments.every((t) => t.assigned && (t.option?.effectivePrice ?? 0) > 0);
+    const originalPrice = allPriced ? currentTotal : storedOriginalPrice;
     return {
       id: num(r.id),
       name: str(r.name),
       description: str(r.description),
       packagePrice,
       originalPrice,
-      currentTotal: treatments.reduce((sum, t) => sum + (t.option?.effectivePrice ?? 0), 0),
-      discountPercent: discountPercent(originalPrice, packagePrice),
+      storedOriginalPrice,
+      currentTotal,
+      priceAboveTotal: originalPrice > 0 && packagePrice > originalPrice,
+      hasUnassigned: treatments.some((t) => !t.assigned),
+      discountPercent: Math.max(0, discountPercent(originalPrice, packagePrice)),
       isActive: num(r.is_active) === 1,
       treatments,
       createdAt: dateOrNull(r.created_at),

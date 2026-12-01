@@ -3,7 +3,7 @@ import { DB, Db, DB_RW, RwDb, RwDbProvider } from '../db/db.module';
 import { lockHospitalQuery } from './hospitals.images.logic';
 import { canSee, num, Query, Scope, seesNothing, str } from './hospitals.logic';
 import {
-  buildPriceBook, canManagePackages, deletePackageItemsQuery, deletePackageQuery, insertPackageItemQuery, insertPackageQuery, lockPackageQuery, optionRowsQuery, packagePriceProblem,
+  buildPriceBook, canManagePackages, inactiveMasterQuery, deletePackageItemsQuery, deletePackageQuery, insertPackageItemQuery, insertPackageQuery, lockPackageQuery, optionRowsQuery, packagePriceProblem,
   PackageInput, PackagePatch, PackagesView, PackageTreatmentInput, packageTreatmentsQuery, parseCreateBody, parsePatchBody, priceSelection, resolveOption, setPackageActiveQuery,
   updatePackageQuery,
 } from './hospitals.packages.logic';
@@ -97,6 +97,12 @@ export class HospitalsPackagesWriteService {
     return total;
   }
 
+  /** Treatments whose master row is switched off cannot newly join a package (the form never offers them; this stops hand-made requests). */
+  private async rejectInactiveMasters(run: Run, ids: number[]): Promise<void> {
+    if (ids.length === 0) return;
+    if ((await run(inactiveMasterQuery(ids))).length > 0) throw new BadRequestException({ error: 'invalid_treatment' });
+  }
+
   /** Anything that reads or writes the price_option_key column: a missing column is its own answer (the column has to be added first). */
   private async withOptionColumn<T>(fn: () => Promise<T>): Promise<T> {
     try {
@@ -124,6 +130,7 @@ export class HospitalsPackagesWriteService {
     if (!parsed.ok) throw new BadRequestException(parsed.body);
     const input: PackageInput = parsed.input;
     const id = await this.tx(hospitalId, async (run, exec) => {
+      await this.rejectInactiveMasters(run, input.treatments.map((t) => t.treatmentId));
       const total = await this.checkedTotal(run, hospitalId, input.treatments, input.price);
       const packageId = num((await exec(insertPackageQuery(hospitalId, input, total))).insertId);
       await this.storeItems(exec, packageId, input.treatments);
@@ -160,6 +167,11 @@ export class HospitalsPackagesWriteService {
             return { treatmentId: num(r.treatment_id), optionKey: key && resolveOption(options, key).changed ? null : key };
           });
           if (treatments.length === 0) throw new BadRequestException({ error: 'no_treatments' });
+        }
+        if (patch.treatments !== undefined) {
+          // only treatments the package does not hold yet are checked, so an old package never gets stuck on a master switched off later
+          const held = new Set((await this.withOptionColumn(() => run(packageTreatmentsQuery(packageId)))).map((r) => num(r.treatment_id)));
+          await this.rejectInactiveMasters(run, patch.treatments.map((t) => t.treatmentId).filter((id) => !held.has(id)));
         }
         original = await this.checkedTotal(run, hospitalId, treatments, price);
         if (patch.treatments !== undefined) await this.storeItems(exec, packageId, patch.treatments);

@@ -56,6 +56,9 @@ describe('admin API: hospital packages (create, change, delete)', () => {
       const [id, hid] = values as number[];
       return [packages.filter((p) => p.id === id && p.hospital_id === hid && p.deleted_at === null)];
     }
+    if (sql.startsWith('SELECT id FROM gangnamunni_treatment_master WHERE id IN')) {
+      return [master.filter((m) => (values as number[]).includes(m.id) && m.is_active === 0).map((m) => ({ id: m.id }))];
+    }
     if (sql.startsWith('SELECT treatment_id, price_option_key FROM gangnamunni_treatment_package_items')) {
       if (!keyColumn) throw dbError('ER_BAD_FIELD_ERROR', 1054);
       return [items.filter((i) => i.package_id === values[0]).sort((a, b) => a.sort_order - b.sort_order)];
@@ -403,6 +406,21 @@ describe('admin API: hospital packages (create, change, delete)', () => {
       expect(items.filter((i) => i.package_id === 1).map((i) => [i.treatment_id, i.sort_order, i.price_option_key])).toEqual([[20, 1, key100], [10, 2, null]]);
       expect(packages[0]).toMatchObject({ package_price: 40000, original_price: 60000 });
       expect(items.filter((i) => i.package_id === 4)).toHaveLength(1);
+    });
+    it('a master treatment that is switched off cannot newly join a package, but one already in it stays', async () => {
+      master.find((m) => m.id === 40)!.is_active = 0;
+      master.find((m) => m.id === 30)!.is_active = 0;
+      let before = stored();
+      let r = await patch(12, 1, { treatments: [T(10), T(40)], price: 5000 });
+      expect(r.status).toBe(400);
+      expect(r.body).toEqual({ error: 'invalid_treatment' });
+      expect(stored()).toEqual(before);
+      r = await create(12, { ...good, treatments: [T(10), T(30)] });
+      expect(r.status).toBe(400);
+      expect(r.body).toEqual({ error: 'invalid_treatment' });
+      before = stored();
+      r = await patch(12, 1, { treatments: [T(10), T(30)], price: 20000 });
+      expect(r.status).toBe(200);
     });
     it('a new treatment list is checked against the unchanged price', async () => {
       const before = stored();
