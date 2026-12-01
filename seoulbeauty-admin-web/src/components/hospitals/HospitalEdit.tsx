@@ -6,6 +6,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import HospitalDocuments from "./HospitalDocuments";
 import HospitalDoctors from "./HospitalDoctors";
 import HospitalImages from "./HospitalImages";
+import HospitalPackages from "./HospitalPackages";
 import HospitalTreatments from "./HospitalTreatments";
 import LocationPicker from "./LocationPicker";
 import { DocumentList, GradePill, Notice, Pill } from "./parts";
@@ -46,10 +47,10 @@ const focusField = (key: string): void => {
   document.getElementById(`f-${key}`)?.focus();
 };
 
-type CardId = "basic" | "tags" | "hours" | "loc" | "docs" | "images" | "doctors" | "treatments";
+type CardId = "basic" | "tags" | "hours" | "loc" | "docs" | "images" | "doctors" | "treatments" | "packages";
 
 /** Cards in page order, like the old panel. The first four are edited here; the rest open the old panel. */
-const CARD_IDS: readonly CardId[] = ["basic", "tags", "hours", "loc", "docs", "images", "doctors", "treatments"];
+const CARD_IDS: readonly CardId[] = ["basic", "tags", "hours", "loc", "docs", "images", "doctors", "treatments", "packages"];
 
 /** The card that holds each editable field: a card with an error must be open before the field can be focused. */
 const FIELD_CARD: Record<string, CardId> = {
@@ -73,11 +74,13 @@ const CARD_TITLE_KEYS: Record<CardId, MessageKey> = {
   images: "h.e.c.images",
   doctors: "h.e.c.doctors",
   treatments: "h.e.c.treatments",
+  packages: "h.e.c.packages",
 };
 const CARD_DESC_KEYS: Partial<Record<CardId, MessageKey>> = {
   images: "h.e.c.images.desc",
   doctors: "h.e.c.doctors.desc",
   treatments: "h.e.c.treatments.desc",
+  packages: "h.e.c.packages.desc",
 };
 const CARD_ICONS: Record<CardId, IconName> = {
   basic: "hospital",
@@ -88,6 +91,7 @@ const CARD_ICONS: Record<CardId, IconName> = {
   images: "image",
   doctors: "userPlus",
   treatments: "clipboard",
+  packages: "collection",
 };
 
 type Props = {
@@ -115,13 +119,15 @@ type Props = {
   treatmentsEnabled?: boolean;
   /** The server lets this panel manage the detail images of a treatment itself. */
   treatmentImagesEnabled?: boolean;
+  /** The server lets this panel list the treatment packages of the hospital (needs the treatments card too). */
+  packagesEnabled?: boolean;
 };
 
 /**
  * The edit form of one hospital. It starts from the loaded values, sends only the fields that differ,
  * and reports a clash with a change made elsewhere instead of overwriting it.
  */
-export default function HospitalEdit({ hospital, documents, documentsEnabled = false, documentsEditable = false, onSaved, onCancel, onReload, imageCount, doctorCount, imagesEnabled = false, doctorsEnabled = false, treatmentsEnabled = false, treatmentImagesEnabled = false }: Props) {
+export default function HospitalEdit({ hospital, documents, documentsEnabled = false, documentsEditable = false, onSaved, onCancel, onReload, imageCount, doctorCount, imagesEnabled = false, doctorsEnabled = false, treatmentsEnabled = false, treatmentImagesEnabled = false, packagesEnabled = false }: Props) {
   const t = useT();
   const original = useMemo(() => draftFromHospital(hospital), [hospital]);
   const [draft, setDraft] = useState<Draft>(original);
@@ -153,6 +159,9 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
   // The treatments card reads its data once it has been opened.
   const [treatmentsOpened, setTreatmentsOpened] = useState(false);
   if (open.treatments && !treatmentsOpened) setTreatmentsOpened(true);
+  const [packageSummary, setPackageSummary] = useState<{ count: number; attention: number } | undefined>(undefined);
+  const [packagesOpened, setPackagesOpened] = useState(false);
+  if (open.packages && !packagesOpened) setPackagesOpened(true);
 
   const patch = useMemo(() => buildPatch(original, draft), [original, draft]);
   const patchKeys = Object.keys(patch);
@@ -453,6 +462,26 @@ export default function HospitalEdit({ hospital, documents, documentsEnabled = f
       ) : (
         <FoldCard id="treatments" open={open.treatments} errors={0} onToggle={toggle} legacyHref={legacyEditUrl(hospital.id)} />
       )}
+      {treatmentsEnabled && packagesEnabled ? (
+        <FoldCard
+          id="packages"
+          open={open.packages}
+          errors={0}
+          onToggle={toggle}
+          count={packageSummary === undefined ? undefined : t("h.e.c.pkCount", { n: packageSummary.count })}
+          attention={packageSummary?.attention}
+        >
+          <HospitalPackages
+            hospitalId={hospital.id}
+            opened={packagesOpened}
+            onChange={setPackageSummary}
+            onUnauthorized={() => {
+              leaving.current = true;
+              window.location.assign(loginUrl());
+            }}
+          />
+        </FoldCard>
+      ) : null}
 
       <div className="editbar">
         <p className="editbar__status" role="status" aria-live="polite">
@@ -484,6 +513,8 @@ type FoldCardProps = {
   legacyHref?: string;
   /** A short count shown next to the title. */
   count?: string;
+  /** How many entries of the card need the admin (red label, also while the card is folded). */
+  attention?: number;
   children?: ReactNode;
 };
 
@@ -492,11 +523,11 @@ type FoldCardProps = {
  * work as with a native disclosure, and the body stays mounted while folded so typed values and the hours
  * editor's own state are kept.
  */
-function FoldCard({ id, open, errors, onToggle, legacyHref, count, children }: FoldCardProps) {
+function FoldCard({ id, open, errors, onToggle, legacyHref, count, attention, children }: FoldCardProps) {
   const t = useT();
   const descKey = CARD_DESC_KEYS[id];
   return (
-    <section className={errors > 0 ? "ecard ecard--err" : "ecard"}>
+    <section className={errors > 0 || (attention ?? 0) > 0 ? "ecard ecard--err" : "ecard"}>
       <h2 className="ecard__h">
         <button type="button" id={`ec-${id}-h`} className="ecard__btn" aria-expanded={open} aria-controls={`ec-${id}`} onClick={() => onToggle(id)}>
           <span className="ecard__ico"><Icon name={CARD_ICONS[id]} size={20} /></span>
@@ -504,6 +535,7 @@ function FoldCard({ id, open, errors, onToggle, legacyHref, count, children }: F
             <span className="ecard__title">{t(CARD_TITLE_KEYS[id])}</span>
             {legacyHref ? <Pill tone="info">{t("menu.legacy")}</Pill> : null}
             {count ? <Pill tone="plain">{count}</Pill> : null}
+            {attention && attention > 0 ? <Pill tone="err">{t("h.e.c.pkAttention", { n: attention })}</Pill> : null}
             {errors > 0 ? <Pill tone="warn">{t("h.e.c.errCount", { n: errors })}</Pill> : null}
           </span>
           <Icon name="chevron" size={20} className="ecard__chev" />

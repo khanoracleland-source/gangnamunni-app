@@ -302,6 +302,7 @@ export default function HospitalDetail({ id }: { id: string }) {
           doctorsEnabled={me?.features.hospitalsDoctors === true}
           treatmentsEnabled={me?.features.hospitalsTreatments === true}
           treatmentImagesEnabled={me?.features.hospitalsTreatmentsImages === true}
+          packagesEnabled={me?.features.hospitalsPackages === true}
         />
       ) : null}
       {detail && h && !editing ? (
