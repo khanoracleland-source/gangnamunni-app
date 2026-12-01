@@ -244,3 +244,83 @@ export function packageFailure(f: WriteFailure): { key: MessageKey; refresh: boo
   if (f.status === 503) return { key: f.error === "option_column_unavailable" ? "h.e.pk.err.columnMissing" : "h.e.pk.err.unavailable", refresh: false };
   return { key: "h.e.pk.err.server", refresh: false };
 }
+
+// ---- the create / edit window ----
+
+/** The same limits the server holds (a refusal from the server is then rare). */
+export const PACKAGE_NAME_MAX = 200;
+export const PACKAGE_DESCRIPTION_MAX = 5000;
+export const PACKAGE_TREATMENT_LIMIT = 100;
+export const PACKAGE_PRICE_MAX = 2_147_483_647;
+
+/** The cheapest option; at the same price the representative one, then the first. null when there are none. */
+export function cheapestOption(options: readonly PackageOption[]): PackageOption | null {
+  let best: PackageOption | null = null;
+  for (const o of options) {
+    if (best === null || o.effectivePrice < best.effectivePrice || (o.effectivePrice === best.effectivePrice && o.isRepresentative && !best.isRepresentative)) best = o;
+  }
+  return best;
+}
+
+/** The option a pick counts: the chosen key, else (no key, or the key is gone) the cheapest. */
+export function pickedOption(c: Pick<PackageCandidate, "options">, key: string | null): PackageOption | null {
+  if (key) {
+    const found = c.options.find((o) => o.key === key);
+    if (found) return found;
+  }
+  return cheapestOption(c.options);
+}
+
+/** A picked treatment of the draft: the option key, null = the cheapest. */
+export type DraftPick = { treatmentId: number; key: string | null };
+
+/** Today's total of the picks (list price of the counted option); `missing` = picks that cannot be priced. */
+export function draftTotal(picks: readonly DraftPick[], byId: ReadonlyMap<number, PackageCandidate>): { total: number; missing: number } {
+  let total = 0;
+  let missing = 0;
+  for (const p of picks) {
+    const c = byId.get(p.treatmentId);
+    const o = c ? pickedOption(c, p.key) : null;
+    if (o && o.effectivePrice > 0) total += o.effectivePrice;
+    else missing += 1;
+  }
+  return { total, missing };
+}
+
+/** The price as typed ("45,000", "45000원"): digits only, a whole number of at least 1 up to the server's maximum; null when it is not one. */
+export function parsePriceText(text: string): number | null {
+  const digits = text.replace(/[\s,원]/g, "");
+  if (!/^\d{1,10}$/.test(digits)) return null;
+  const n = Number(digits);
+  return n >= 1 && n <= PACKAGE_PRICE_MAX ? n : null;
+}
+
+export type DraftProblem = "name" | "nameLong" | "descriptionLong" | "price" | "aboveTotal" | "noTreatments" | "tooMany" | "unpriced" | "unassigned";
+
+/** What is wrong with the draft, in the order the window shows it; empty = it can be saved. */
+export function draftProblems(
+  d: { name: string; description: string; priceText: string; picks: readonly DraftPick[] },
+  byId: ReadonlyMap<number, PackageCandidate>,
+): DraftProblem[] {
+  const out: DraftProblem[] = [];
+  const name = d.name.trim();
+  if (name === "") out.push("name");
+  else if (Array.from(name).length > PACKAGE_NAME_MAX) out.push("nameLong");
+  if (Array.from(d.description.trim()).length > PACKAGE_DESCRIPTION_MAX) out.push("descriptionLong");
+  if (d.picks.length === 0) out.push("noTreatments");
+  else if (d.picks.length > PACKAGE_TREATMENT_LIMIT) out.push("tooMany");
+  if (d.picks.some((p) => !byId.has(p.treatmentId))) out.push("unassigned");
+  const { total, missing } = draftTotal(d.picks, byId);
+  if (missing > 0 && !out.includes("unassigned")) out.push("unpriced");
+  const price = parsePriceText(d.priceText);
+  if (price === null) out.push("price");
+  else if (total > 0 && missing === 0 && price > total) out.push("aboveTotal");
+  return out;
+}
+
+/** The discount in percent of a typed price against the total, one decimal; null when it cannot be told (no valid price, total 0, price above the total). */
+export function draftDiscount(total: number, priceText: string): number | null {
+  const price = parsePriceText(priceText);
+  if (price === null || total <= 0 || price > total) return null;
+  return Math.round(((total - price) / total) * 1000) / 10;
+}

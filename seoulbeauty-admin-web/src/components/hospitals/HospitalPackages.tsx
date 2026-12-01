@@ -2,13 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "../Icon";
-import { Pill } from "./parts";
+import ConfirmDialog from "./ConfirmDialog";
+import PackageDialog from "./PackageDialog";
+import { Notice, Pill } from "./parts";
 import {
   attentionCount,
+  deleteHospitalPackage,
   discountText,
   hospitalPackages,
   optionLabel,
+  packageFailure,
   packageWarnings,
+  updateHospitalPackage,
   type HospitalPackage,
   type PackageSet,
   type PackageTreatment,
@@ -34,14 +39,23 @@ const WARNING_KEYS: Record<PackageWarning, MessageKey> = {
 };
 
 /**
- * The body of the "treatment packages" card: the stats line and one block per package with its treatments
- * and red warnings. Every change is its own request; the hospital form's own changes are never touched.
+ * The body of the "treatment packages" card: the stats line and one block per package with its treatments, red
+ * warnings and (for an admin who may manage them) the switch, edit and delete. Every action is its own request,
+ * saved at once; the hospital form's own changes are never touched.
  */
 export default function HospitalPackages({ hospitalId, opened, onChange, onUnauthorized }: Props) {
   const t = useT();
   // null = not answered yet.
   const [load, setLoad] = useState<{ set: PackageSet } | { failed: true } | null>(null);
   const [tries, setTries] = useState(0);
+  // The window: a package being changed, or {pack: null} for a new one.
+  const [dialog, setDialog] = useState<{ pack: HospitalPackage | null } | null>(null);
+  const [deleting, setDeleting] = useState<HospitalPackage | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<MessageKey | null>(null);
+  // Packages with a switch request in flight.
+  const [pending, setPending] = useState<Record<number, true>>({});
+  const [notice, setNotice] = useState<MessageKey | null>(null);
 
   const onChangeRef = useRef(onChange);
   const onUnauthorizedRef = useRef(onUnauthorized);
@@ -74,6 +88,55 @@ export default function HospitalPackages({ hospitalId, opened, onChange, onUnaut
     setTries((n) => n + 1);
   };
 
+  /** Reads the list again without a loading state: used when a refusal says the screen is out of date. */
+  const refresh = async () => {
+    const res = await hospitalPackages(hospitalId);
+    if (res.ok) setLoad({ set: res.data });
+    else if (res.status === 401) onUnauthorizedRef.current();
+  };
+
+  const toggle = async (pack: HospitalPackage) => {
+    setNotice(null);
+    setPending((prev) => ({ ...prev, [pack.id]: true }));
+    const res = await updateHospitalPackage(hospitalId, pack.id, { isActive: !pack.isActive });
+    setPending((prev) => {
+      const { [pack.id]: _done, ...rest } = prev;
+      void _done;
+      return rest;
+    });
+    if (res.ok) setLoad({ set: res.data });
+    else if (res.status === 401) onUnauthorizedRef.current();
+    else {
+      const f = packageFailure(res);
+      if (f.refresh) void refresh();
+      setNotice(f.key);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    const res = await deleteHospitalPackage(hospitalId, deleting.id);
+    setDeleteBusy(false);
+    if (res.ok) {
+      setLoad({ set: res.data });
+      setDeleting(null);
+    } else if (res.status === 401) onUnauthorizedRef.current();
+    else {
+      const f = packageFailure(res);
+      if (f.refresh) {
+        void refresh();
+        // the package is gone already (or the list was out of date): nothing is left to confirm
+        if (res.status === 404) {
+          setDeleting(null);
+          setNotice(f.key);
+        }
+      }
+      setDeleteError(f.key);
+    }
+  };
+
   if (load === null) {
     return (
       <div className="pkg" aria-busy="true">
@@ -90,18 +153,35 @@ export default function HospitalPackages({ hospitalId, opened, onChange, onUnaut
     );
   }
 
+  const canWrite = set.canManage && set.writeEnabled;
+
   return (
     <div className="pkg">
       {!set.canManage ? <p className="field__hint">{t("h.e.pk.readOnly")}</p> : !set.writeEnabled ? <p className="field__hint">{t("h.e.pk.writeOff")}</p> : <p className="field__hint">{t("h.e.pk.note")}</p>}
-      <dl className="pkg__stats">
-        <div><dt>{t("h.e.pk.stat.total")}</dt><dd>{formatNumber(set.stats.total)}</dd></div>
-        <div><dt>{t("h.e.pk.stat.active")}</dt><dd>{formatNumber(set.stats.active)}</dd></div>
-        <div><dt>{t("h.e.pk.stat.avg")}</dt><dd>{`${Number(set.stats.avgDiscount.toFixed(1))}%`}</dd></div>
-      </dl>
+      {notice ? <Notice tone="warn" icon="alert">{t(notice)}</Notice> : null}
+      <div className="pkg__bar">
+        <dl className="pkg__stats">
+          <div><dt>{t("h.e.pk.stat.total")}</dt><dd>{formatNumber(set.stats.total)}</dd></div>
+          <div><dt>{t("h.e.pk.stat.active")}</dt><dd>{formatNumber(set.stats.active)}</dd></div>
+          <div><dt>{t("h.e.pk.stat.avg")}</dt><dd>{`${Number(set.stats.avgDiscount.toFixed(1))}%`}</dd></div>
+        </dl>
+        {canWrite ? (
+          <button type="button" className="btn btn--primary pkg__add" onClick={() => setDialog({ pack: null })}>
+            <Icon name="plus" size={18} />
+            <span>{t("h.e.pk.add")}</span>
+          </button>
+        ) : null}
+      </div>
       {set.items.length === 0 ? (
         <div className="pkg__empty">
           <strong>{t("h.e.pk.empty.title")}</strong>
           <span>{t("h.e.pk.empty.body")}</span>
+          {canWrite ? (
+            <button type="button" className="btn btn--primary pkg__cta" onClick={() => setDialog({ pack: null })}>
+              <Icon name="plus" size={18} />
+              <span>{t("h.e.pk.addFirst")}</span>
+            </button>
+          ) : null}
         </div>
       ) : (
         <ul className="pkg__list">
@@ -115,20 +195,66 @@ export default function HospitalPackages({ hospitalId, opened, onChange, onUnaut
           </li>
           {set.items.map((p) => (
             <li key={p.id}>
-              <PackageCard pack={p} />
+              <PackageCard
+                pack={p}
+                canWrite={canWrite}
+                busy={pending[p.id] === true}
+                onToggle={() => void toggle(p)}
+                onEdit={() => setDialog({ pack: p })}
+                onDelete={() => {
+                  setDeleteError(null);
+                  setDeleting(p);
+                }}
+              />
             </li>
           ))}
         </ul>
       )}
+      {dialog ? (
+        <PackageDialog
+          key={dialog.pack?.id ?? "new"}
+          hospitalId={hospitalId}
+          editing={dialog.pack}
+          set={set}
+          onSaved={(next) => {
+            setLoad({ set: next });
+            setNotice(null);
+            setDialog(null);
+          }}
+          onRefresh={() => void refresh()}
+          onClose={() => setDialog(null)}
+          onUnauthorized={() => onUnauthorizedRef.current()}
+        />
+      ) : null}
+      <ConfirmDialog
+        spec={deleting ? { title: t("h.e.pk.delTitle"), name: deleting.name, body: t("h.e.pk.delBody"), confirmLabel: t("h.e.pk.delConfirm"), cancelLabel: t("h.e.pk.cancel"), focus: "cancel", confirmTone: "reject", busyLabel: t("h.e.pk.delBusy") } : null}
+        busy={deleteBusy}
+        error={deleteError ? t(deleteError) : null}
+        onConfirm={() => void confirmDelete()}
+        onClose={() => {
+          if (!deleteBusy) setDeleting(null);
+        }}
+      />
     </div>
   );
 }
 
 const won = (t: ReturnType<typeof useT>, n: number): string => t("h.e.pk.won", { n: formatNumber(n) });
 
-function PackageCard({ pack }: { pack: HospitalPackage }) {
+type CardProps = {
+  pack: HospitalPackage;
+  canWrite: boolean;
+  /** A switch request is in flight. */
+  busy: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+};
+
+function PackageCard({ pack, canWrite, busy, onToggle, onEdit, onDelete }: CardProps) {
   const t = useT();
   const warnings = packageWarnings(pack);
+  const stateText = pack.isActive ? t("h.e.pk.active") : t("h.e.pk.inactive");
   return (
     <article className="pkg__card" aria-labelledby={`pk-${pack.id}-n`}>
       {warnings.map((w) => (
@@ -147,9 +273,33 @@ function PackageCard({ pack }: { pack: HospitalPackage }) {
         <div><dt>{t("h.e.pk.discount")}</dt><dd className="pkg__disc">{discountText(pack)}</dd></div>
       </dl>
       <div className="pkg__stat">
-        <Pill tone={pack.isActive ? "on" : "off"}>{pack.isActive ? t("h.e.pk.active") : t("h.e.pk.inactive")}</Pill>
+        {canWrite ? (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={pack.isActive}
+            aria-label={pack.name}
+            className="pkg__sw"
+            onClick={onToggle}
+            disabled={busy}
+          />
+        ) : null}
+        {canWrite ? <span className="pkg__swt">{stateText}</span> : <Pill tone={pack.isActive ? "on" : "off"}>{stateText}</Pill>}
       </div>
-      <div className="pkg__act" />
+      <div className="pkg__act">
+        {canWrite ? (
+          <>
+            <button type="button" className="btn btn--ghost pkg__bt" onClick={onEdit} aria-label={`${t("h.e.pk.edit")}: ${pack.name}`} title={t("h.e.pk.edit")}>
+              <Icon name="edit" size={18} />
+              <span className="pkg__btt">{t("h.e.pk.edit")}</span>
+            </button>
+            <button type="button" className="btn btn--ghost pkg__bt pkg__bt--del" onClick={onDelete} aria-label={`${t("h.e.pk.delete")}: ${pack.name}`} title={t("h.e.pk.delete")}>
+              <Icon name="trash" size={18} />
+              <span className="pkg__btt">{t("h.e.pk.delete")}</span>
+            </button>
+          </>
+        ) : null}
+      </div>
       <ul className="pkg__tr">
         {pack.treatments.map((tr) => (
           <li key={tr.treatmentId}>
