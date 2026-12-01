@@ -818,6 +818,57 @@ review `400 {"error":"invalid_field","field":"decision"|"reason"|"reason_require
 Each write is logged: `hospital treatments: admin=<id> hospital=<id> image add|delete|move-up|move-down|approve|reject treatment=<ht> image=<id>` (never the address, caption or reason).
 Turning it off: `ADMIN_HOSPITALS_TREATMENTS_IMAGES=0`, restart (the image routes answer 404; the list keeps the counts).
 
+### 10.7 Treatment packages (`ADMIN_HOSPITALS_PACKAGES`, `ADMIN_HOSPITALS_PACKAGES_WRITE`, optional; run as the DB admin; `<DB_NAME>` = schema from step 1)
+The 9th card of the hospital page ("시술 패키지"; PHP page `admin_treatment_packages.php`). Tables `gangnamunni_treatment_packages` and `gangnamunni_treatment_package_items` already exist (the PHP page made them); this API never creates a table.
+- `GET /v1/hospitals/:id/packages` (`ADMIN_HOSPITALS_PACKAGES=1`, needs 10) -> `{"items","count","stats","available","canManage","writeEnabled"}`. Nothing is written. The treatments list also gets `packageCount` / `packageNames` (only while this switch is on).
+- `POST /v1/hospitals/:id/packages`, `PATCH|DELETE /v1/hospitals/:id/packages/:packageId` (`ADMIN_HOSPITALS_PACKAGES_WRITE=1`). Who: `super_admin` and the hospital account bound to that hospital; every other role gets `403`. DELETE is a soft delete (`deleted_at`).
+- Body: `{"name","description","packagePrice","treatments":[{"treatmentId","optionKey"?}],"isActive"?}`. The original price is computed by the server (sum of the chosen option's list price, else its sale price; the cheapest option when no key is sent); a package price above that total answers `400 {"error":"price_above_total","total":N}`. Other answers: `400 invalid_field|no_treatments|invalid_treatment|missing_price|invalid_option|no_prices`, `403` (csrf, `forbidden_packages`), `404` (switch off, hospital or package out of scope), `503 {"error":"write_unavailable"|"option_column_unavailable"}`.
+
+**1. New column (dev DB first, then live; once).** It stores which price option of a treatment the package uses (sha1 of option name, body part, dosage, unit), so it survives a re-save of the price form:
+```sql
+SHOW COLUMNS FROM <DB_NAME>.gangnamunni_treatment_package_items LIKE 'price_option_key';   -- empty = not there yet
+ALTER TABLE <DB_NAME>.gangnamunni_treatment_package_items ADD COLUMN price_option_key CHAR(40) NULL AFTER sort_order;
+```
+Without the column the list still works (every item uses the cheapest option) and a write that has to store a key answers `503 {"error":"option_column_unavailable"}`; renaming a package alone still works.
+
+**2. Grants** (check the columns with `SHOW COLUMNS FROM ...` first; a `GRANT` naming a missing column fails as a whole). The read user also needs the treatment tables of 10.1 (already granted there):
+```sql
+GRANT SELECT (id, hospital_id, name, description, package_price, original_price, is_active, deleted_at, created_at, updated_at) ON <DB_NAME>.gangnamunni_treatment_packages TO 'sb_admin_ro'@'127.0.0.1';
+GRANT SELECT (id, hospital_id, name, description, package_price, original_price, is_active, deleted_at, created_at, updated_at) ON <DB_NAME>.gangnamunni_treatment_packages TO 'sb_admin_ro'@'localhost';
+GRANT SELECT (id, package_id, treatment_id, sort_order, price_option_key) ON <DB_NAME>.gangnamunni_treatment_package_items TO 'sb_admin_ro'@'127.0.0.1';
+GRANT SELECT (id, package_id, treatment_id, sort_order, price_option_key) ON <DB_NAME>.gangnamunni_treatment_package_items TO 'sb_admin_ro'@'localhost';
+GRANT SELECT (id, name, category_id) ON <DB_NAME>.gangnamunni_treatment_master TO 'sb_admin_ro'@'127.0.0.1';
+GRANT SELECT (id, name) ON <DB_NAME>.gangnamunni_treatment_categories TO 'sb_admin_ro'@'127.0.0.1';
+-- write user (only for ADMIN_HOSPITALS_PACKAGES_WRITE=1)
+GRANT SELECT (id, hospital_id, name, description, package_price, original_price, is_active, deleted_at) ON <DB_NAME>.gangnamunni_treatment_packages TO 'sb_admin_rw'@'127.0.0.1';
+GRANT INSERT (hospital_id, name, description, package_price, original_price, is_active) ON <DB_NAME>.gangnamunni_treatment_packages TO 'sb_admin_rw'@'127.0.0.1';
+GRANT UPDATE (name, description, package_price, original_price, is_active, deleted_at, updated_at) ON <DB_NAME>.gangnamunni_treatment_packages TO 'sb_admin_rw'@'127.0.0.1';
+GRANT SELECT (id, package_id, treatment_id, sort_order, price_option_key) ON <DB_NAME>.gangnamunni_treatment_package_items TO 'sb_admin_rw'@'127.0.0.1';
+-- the price total (both users read the assignments and their price options; granting again is harmless)
+GRANT SELECT (id, hospital_id, treatment_id, status, is_active, price_min, price_max) ON <DB_NAME>.gangnamunni_hospital_treatments TO 'sb_admin_ro'@'127.0.0.1';
+GRANT SELECT (id, hospital_id, treatment_id, status, is_active, price_min, price_max) ON <DB_NAME>.gangnamunni_hospital_treatments TO 'sb_admin_rw'@'127.0.0.1';
+GRANT SELECT (id, hospital_treatment_id, option_name, body_part, dosage_value, dosage_unit, regular_price, price, is_representative, sort_order) ON <DB_NAME>.gangnamunni_hospital_treatment_prices TO 'sb_admin_rw'@'127.0.0.1';
+GRANT INSERT (package_id, treatment_id, sort_order, price_option_key) ON <DB_NAME>.gangnamunni_treatment_package_items TO 'sb_admin_rw'@'127.0.0.1';
+GRANT DELETE ON <DB_NAME>.gangnamunni_treatment_package_items TO 'sb_admin_rw'@'127.0.0.1';
+SHOW GRANTS FOR 'sb_admin_rw'@'127.0.0.1';
+```
+(Repeat every line for `'localhost'` as in 10.4. `DELETE` on the items table is table-wide because MariaDB has no column-level DELETE; the code only runs `DELETE ... WHERE package_id = ?`.) Take a dump of the two package tables before the first write.
+
+Env, then `sudo systemctl restart seoulbeauty-admin-api` (`/v1/me` then reports `hospitalsPackages` / `hospitalsPackagesWrite`):
+```
+ADMIN_HOSPITALS_TREATMENTS=1
+ADMIN_HOSPITALS_PACKAGES=1
+ADMIN_HOSPITALS_PACKAGES_WRITE=1     # 0 until the write grants are in
+```
+Check with a TEST hospital (headers as in 10.3; `<ht>` ids come from the treatments list):
+```bash
+curl -s $C http://127.0.0.1:3300/v1/hospitals/<id>/packages
+curl -s -X POST $H -d '{"name":"test","packagePrice":45000,"treatments":[{"treatmentId":<tid1>},{"treatmentId":<tid2>}]}' http://127.0.0.1:3300/v1/hospitals/<id>/packages
+curl -s -X PATCH $H -d '{"packagePrice":999999999}' http://127.0.0.1:3300/v1/hospitals/<id>/packages/<pkg>   # 400 price_above_total
+curl -s -X DELETE $H http://127.0.0.1:3300/v1/hospitals/<id>/packages/<pkg>
+```
+Each write is logged without names or prices. Turning it off: `ADMIN_HOSPITALS_PACKAGES_WRITE=0` (write routes 404) or `ADMIN_HOSPITALS_PACKAGES=0`, restart.
+
 ## 11. Submitted documents (`ADMIN_HOSPITALS_DOCUMENTS`, optional)
 Adds `POST /v1/hospitals/:id/documents/:doc` (upload or replace; multipart, one file in the field `file`) and `DELETE /v1/hospitals/:id/documents/:doc`
 (`:doc` = `business` for the business registration or `medical` for the medical institution licence). Who may use it: a super admin and the hospital account bound to
