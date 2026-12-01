@@ -823,7 +823,7 @@ The 9th card of the hospital page ("시술 패키지"; PHP page `admin_treatment
 - `GET /v1/hospitals/:id/packages` (`ADMIN_HOSPITALS_PACKAGES=1`, needs 10) -> `{"items","count","stats","available","canManage","writeEnabled"}`. Nothing is written. The treatments list also gets `packageCount` / `packageNames` (only while this switch is on).
 - `POST /v1/hospitals/:id/packages`, `PATCH|DELETE /v1/hospitals/:id/packages/:packageId` (`ADMIN_HOSPITALS_PACKAGES_WRITE=1`). Who: `super_admin` and the hospital account bound to that hospital; every other role gets `403`. DELETE is a soft delete (`deleted_at`).
 - The list answers each package with `originalPrice` (today's total of its treatments; the stored total while a treatment has no current price), `storedOriginalPrice`, `priceAboveTotal` (package price above the total: red warning, the package is not touched) and `hasUnassigned` (a treatment is no longer registered at the hospital; it stays in the package).
-- Body: `{"name","description","packagePrice","treatments":[{"treatmentId","optionKey"?}],"isActive"?}`. The original price is computed by the server (sum of the chosen option's list price, else its sale price; the cheapest option when no key is sent); a package price above that total answers `400 {"error":"price_above_total","total":N}`. Other answers: `400 invalid_field|no_treatments|invalid_treatment|missing_price|invalid_option|no_prices`, `403` (csrf, `forbidden_packages`), `404` (switch off, hospital or package out of scope), `503 {"error":"write_unavailable"|"option_column_unavailable"}`.
+- Body: `{"name","description","price","treatments":[{"treatmentId","optionKey"?}],"isActive"?}`. The original price is computed by the server (sum of the chosen option's list price, else its sale price; the cheapest option when no key is sent); a package price above that total answers `400 {"error":"price_above_total","total":N}`. Other answers: `400 invalid_field|no_treatments|invalid_treatment|missing_price|invalid_option|no_prices`, `403` (csrf, `forbidden_packages`), `404` (switch off, hospital or package out of scope), `503 {"error":"write_unavailable"|"option_column_unavailable"}`.
 
 **1. New column (dev DB first, then live; once).** It stores which price option of a treatment the package uses (sha1 of option name, body part, dosage, unit), so it survives a re-save of the price form:
 ```sql
@@ -865,8 +865,8 @@ ADMIN_HOSPITALS_PACKAGES_WRITE=1     # 0 until the write grants are in
 Check with a TEST hospital (headers as in 10.3; `<ht>` ids come from the treatments list):
 ```bash
 curl -s $C http://127.0.0.1:3300/v1/hospitals/<id>/packages
-curl -s -X POST $H -d '{"name":"test","packagePrice":45000,"treatments":[{"treatmentId":<tid1>},{"treatmentId":<tid2>}]}' http://127.0.0.1:3300/v1/hospitals/<id>/packages
-curl -s -X PATCH $H -d '{"packagePrice":999999999}' http://127.0.0.1:3300/v1/hospitals/<id>/packages/<pkg>   # 400 price_above_total
+curl -s -X POST $H -d '{"name":"test","price":45000,"treatments":[{"treatmentId":<tid1>},{"treatmentId":<tid2>}]}' http://127.0.0.1:3300/v1/hospitals/<id>/packages
+curl -s -X PATCH $H -d '{"price":999999999}' http://127.0.0.1:3300/v1/hospitals/<id>/packages/<pkg>   # 400 price_above_total
 curl -s -X DELETE $H http://127.0.0.1:3300/v1/hospitals/<id>/packages/<pkg>
 ```
 Each write is logged without names or prices. Turning it off: `ADMIN_HOSPITALS_PACKAGES_WRITE=0` (write routes 404) or `ADMIN_HOSPITALS_PACKAGES=0`, restart.
