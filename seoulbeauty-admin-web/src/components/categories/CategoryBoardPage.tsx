@@ -29,6 +29,7 @@ import {
 } from "@/lib/api";
 import { CATEGORY_NAME_MAX, checkCategoryName, homeRanks, movedIds, nextCategoryOrder, type NameProblem } from "@/lib/categoryBoard";
 import { loginUrl } from "@/lib/config";
+import { useRevalidated } from "@/lib/useRevalidated";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -104,6 +105,10 @@ export default function CategoryBoardPage() {
     void run();
     return () => controller.abort();
   }, [attempt]);
+
+  // The page was drawn from a stored copy: when the fresh one differs, read it again quietly (the screen stays).
+  const revalidate = useCallback(() => setAttempt((n) => n + 1), []);
+  useRevalidated("/v1/category-board", revalidate);
 
   const { phase, me, data } = state;
   const canWrite = me?.features.categoryBoardWrite === true;

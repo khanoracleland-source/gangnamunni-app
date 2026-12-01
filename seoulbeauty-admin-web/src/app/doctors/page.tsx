@@ -4,9 +4,8 @@ import DoctorsPage from "@/components/doctors/DoctorsPage";
 
 export const metadata: Metadata = { title: "의사 관리" };
 
-// Rendered per request so the response is never stored by a shared cache. The HTML is only a frame:
-// the list is fetched in the browser with the admin's own session cookie.
-export const dynamic = "force-dynamic";
+// Prerendered: the page is only a frame with no data (every number is fetched in the browser with the admin's own
+// session cookie), so the router can load it before the click. Its Cache-Control stays private, no-store (next.config.ts headers), so no shared cache keeps an old page after a redeploy.
 
 export default function Page() {
   // The list reads its state (hospital, search, status, page) from the address.

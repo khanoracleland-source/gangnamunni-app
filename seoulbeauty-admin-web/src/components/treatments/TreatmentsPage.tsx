@@ -12,6 +12,7 @@ import ConflictsTab from "./ConflictsTab";
 import TreatmentsTab from "./TreatmentsTab";
 import { fetchMe, fetchTreatments, type Me, type TreatmentsData } from "@/lib/api";
 import { loginUrl } from "@/lib/config";
+import { useRevalidated } from "@/lib/useRevalidated";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -80,6 +81,9 @@ export default function TreatmentsPage() {
   }, [attempt]);
 
   const retry = () => setAttempt((n) => n + 1);
+  // The page was drawn from a stored copy: when the fresh one differs, read it again quietly (the screen stays).
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  useRevalidated("/v1/treatments", reload);
   // After a change the list is read again, quietly: the screen stays, only the data is replaced.
   const refresh = useCallback(async () => {
     const res = await fetchTreatments();

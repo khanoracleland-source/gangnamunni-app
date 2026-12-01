@@ -3,9 +3,8 @@ import AlertsPage from "@/components/alerts/AlertsPage";
 
 export const metadata: Metadata = { title: "알림" };
 
-// Rendered per request so the response is never stored by a shared cache; the page is a frame with no data,
-// everything is fetched in the browser with the admin's own session cookie. Reached from the bell in the top bar, not from the menu.
-export const dynamic = "force-dynamic";
+// Prerendered: the page is only a frame with no data (every number is fetched in the browser with the admin's own
+// session cookie), so the router can load it before the click. Its Cache-Control stays private, no-store (next.config.ts headers), so no shared cache keeps an old page after a redeploy.
 
 export default function Page() {
   return <AlertsPage />;

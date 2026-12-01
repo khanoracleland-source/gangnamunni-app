@@ -11,6 +11,7 @@ import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type Er
 import { showUnitToast } from "./UnitToast";
 import { addTreatmentUnit, fetchMe, fetchTreatmentUnits, removeTreatmentUnit, type Me, type TreatmentUnit, type TreatmentUnitsData } from "@/lib/api";
 import { loginUrl } from "@/lib/config";
+import { useRevalidated } from "@/lib/useRevalidated";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
@@ -68,6 +69,9 @@ export default function TreatmentUnitsPage() {
   }, [attempt]);
 
   const retry = () => setAttempt((n) => n + 1);
+  // The page was drawn from a stored copy: when the fresh one differs, read it again quietly (the screen stays).
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  useRevalidated("/v1/treatment-units", reload);
   // After a change the list is read again, quietly: the screen stays, only the data is replaced (the server keeps the order).
   const refresh = useCallback(async () => {
     const res = await fetchTreatmentUnits();

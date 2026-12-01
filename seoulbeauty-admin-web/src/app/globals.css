@@ -671,6 +671,8 @@ html[data-theme="dark"] .dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .main--state { padding: 0; }
 .state, .fatal { display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
 .state { min-height: calc(100dvh - var(--topbar-h)); }
+/* The loading screen appears only if the wait lasts: an answer from memory or a quick one never flashes it. */
+.state[aria-busy="true"] { animation: htp-fade-in 140ms var(--ease) 200ms both; }
 .fatal { position: relative; min-height: 100dvh; }
 .fatal__lang { position: absolute; top: 12px; right: 12px; }
 .state__in { width: 100%; max-width: 440px; text-align: center; }

@@ -5,9 +5,8 @@ import NotificationsPage from "@/components/notifications/NotificationsPage";
 
 export const metadata: Metadata = { title: "회원 푸시 발송" };
 
-// Rendered per request so the response is never stored by a shared cache; the page is a frame with no data,
-// everything is fetched in the browser with the admin's own session cookie. The tab is read from the address.
-export const dynamic = "force-dynamic";
+// Prerendered: the page is only a frame with no data (every number is fetched in the browser with the admin's own
+// session cookie), so the router can load it before the click. Its Cache-Control stays private, no-store (next.config.ts headers), so no shared cache keeps an old page after a redeploy.
 
 export default function Page() {
   return (

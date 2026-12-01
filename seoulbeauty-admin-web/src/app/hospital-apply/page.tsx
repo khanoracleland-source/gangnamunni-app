@@ -4,9 +4,8 @@ import HospitalApplyPage from "@/components/hospital-apply/HospitalApplyPage";
 
 export const metadata: Metadata = { title: "병원 등록" };
 
-// Rendered per request so the response is never stored by a shared cache; the HTML is only a frame
-// and everything on the page is read in the browser with the admin's own session cookie.
-export const dynamic = "force-dynamic";
+// Prerendered: the page is only a frame with no data (every number is fetched in the browser with the admin's own
+// session cookie), so the router can load it before the click. Its Cache-Control stays private, no-store (next.config.ts headers), so no shared cache keeps an old page after a redeploy.
 
 export default function Page() {
   return (
