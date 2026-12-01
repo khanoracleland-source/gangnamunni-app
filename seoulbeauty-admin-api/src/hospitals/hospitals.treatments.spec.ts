@@ -49,6 +49,7 @@ describe('admin API: hospital treatments (list, assign, promotion, minimum age, 
   let priceColumns: boolean;
   let failPriceInsertAt: number | null;
   let priceInsertCount: number;
+  let packageRows: { treatment_id: number; package_id: number; name: string }[] | 'MISSING';
   let snapshot: { hts: Ht[]; prices: Price[]; images: Img[]; questions: { hospital_treatment_id: number; question: string }[] } | null = null;
 
   const copy = <T>(a: T[]): T[] => a.map((x) => ({ ...x }));
@@ -87,6 +88,10 @@ describe('admin API: hospital treatments (list, assign, promotion, minimum age, 
         return { hospital_treatment_id: id, cnt: mine.length, pending: mine.filter((i) => i.approval_status === 'pending').length };
       });
       return [out];
+    }
+    if (sql.startsWith('SELECT pi.treatment_id, p.id AS package_id')) {
+      if (packageRows === 'MISSING') throw dbError('ER_NO_SUCH_TABLE', 1146);
+      return [packageRows];
     }
     if (sql.startsWith('SELECT hospital_treatment_id, question FROM gangnamunni_treatment_questions')) {
       if (!questionTextsReadable) throw dbError('ER_COLUMNACCESS_DENIED_ERROR', 1143);
@@ -231,6 +236,8 @@ describe('admin API: hospital treatments (list, assign, promotion, minimum age, 
     delete process.env.ADMIN_HOSPITALS_TREATMENTS_PRICES;
     delete process.env.ADMIN_HOSPITALS_TREATMENTS_QUESTIONS;
     delete process.env.ADMIN_HOSPITALS_TREATMENTS_IMAGES;
+    delete process.env.ADMIN_HOSPITALS_PACKAGES;
+    packageRows = [];
     questionTextsReadable = true; failQuestionInsertAt = null; questionInsertCount = 0; questionsWriteTable = true;
     bodyPartRows = [{ gid: 1, group_name: '얼굴', part_name: '이마' }, { gid: 1, group_name: '얼굴', part_name: '자갈턱' }, { gid: 2, group_name: '몸', part_name: '손바닥' }, { gid: 2, group_name: '몸', part_name: '이마' }, { gid: 2, group_name: '몸', part_name: 'a||b' }];
     unitsRows = ['회', 'ml', 'IU', 'Box']; priceColumns = true; failPriceInsertAt = null; priceInsertCount = 0;
@@ -266,7 +273,7 @@ describe('admin API: hospital treatments (list, assign, promotion, minimum age, 
   });
   afterAll(() => {
     global.fetch = realFetch;
-    for (const k of ['ADMIN_PANEL_ENABLED', 'ADMIN_HOSPITALS_ENABLED', 'ADMIN_HOSPITALS_WRITE', 'ADMIN_HOSPITALS_TREATMENTS', 'ADMIN_HOSPITALS_TREATMENTS_REMOVE', 'ADMIN_HOSPITALS_TREATMENTS_PRICES', 'ADMIN_HOSPITALS_TREATMENTS_QUESTIONS', 'ADMIN_HOSPITALS_TREATMENTS_IMAGES']) delete process.env[k];
+    for (const k of ['ADMIN_PANEL_ENABLED', 'ADMIN_HOSPITALS_ENABLED', 'ADMIN_HOSPITALS_WRITE', 'ADMIN_HOSPITALS_TREATMENTS', 'ADMIN_HOSPITALS_TREATMENTS_REMOVE', 'ADMIN_HOSPITALS_TREATMENTS_PRICES', 'ADMIN_HOSPITALS_TREATMENTS_QUESTIONS', 'ADMIN_HOSPITALS_TREATMENTS_IMAGES', 'ADMIN_HOSPITALS_PACKAGES']) delete process.env[k];
   });
 
   const get = (p: string, cookie?: string) => { let r = request(app.getHttpServer()).get(p); if (cookie) r = r.set('Cookie', cookie); return r; };
@@ -410,6 +417,34 @@ describe('admin API: hospital treatments (list, assign, promotion, minimum age, 
       process.env.ADMIN_HOSPITALS_TREATMENTS = '0';
       expect((await get('/v1/hospitals/12/treatments', SUPER)).status).toBe(404);
       expect((await get('/v1/me', SUPER)).body.features.hospitalsTreatmentsImages).toBe(false);
+    });
+
+    it('while the packages switch is on every item says in how many packages of the hospital it is (names: newest first, at most 5); off: the fields are not there at all', async () => {
+      packageRows = [
+        { treatment_id: 10, package_id: 9, name: '가' }, { treatment_id: 10, package_id: 8, name: '나' }, { treatment_id: 10, package_id: 7, name: '다' },
+        { treatment_id: 10, package_id: 6, name: '라' }, { treatment_id: 10, package_id: 5, name: '마' }, { treatment_id: 10, package_id: 4, name: '바' },
+        { treatment_id: 20, package_id: 9, name: '가' },
+      ];
+      const off = await get('/v1/hospitals/12/treatments', SUPER);
+      for (const item of off.body.items) {
+        expect(item).not.toHaveProperty('packageCount');
+        expect(item).not.toHaveProperty('packageNames');
+      }
+      expect(roCalls.some((c) => c.sql.includes('gangnamunni_treatment_package'))).toBe(false);
+      process.env.ADMIN_HOSPITALS_PACKAGES = '1';
+      const on = await get('/v1/hospitals/12/treatments', SUPER);
+      const byTreatment = new Map<number, any>(on.body.items.map((i: any) => [i.treatmentId, i]));
+      expect(byTreatment.get(10)).toMatchObject({ packageCount: 6, packageNames: ['가', '나', '다', '라', '마'] });
+      expect(byTreatment.get(20)).toMatchObject({ packageCount: 1, packageNames: ['가'] });
+      expect(rwCalls).toHaveLength(0);
+    });
+
+    it('with the packages switch on but no package tables the items count 0 packages', async () => {
+      process.env.ADMIN_HOSPITALS_PACKAGES = '1';
+      packageRows = 'MISSING';
+      const r = await get('/v1/hospitals/12/treatments', SUPER);
+      expect(r.status).toBe(200);
+      for (const item of r.body.items) expect(item).toMatchObject({ packageCount: 0, packageNames: [] });
     });
 
     it('writes nothing and uses only SELECT with parameters', async () => {

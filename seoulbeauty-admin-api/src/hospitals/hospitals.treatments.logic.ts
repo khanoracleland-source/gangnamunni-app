@@ -193,6 +193,10 @@ export interface TreatmentItem {
   questionCount: number;
   /** question texts in order; present only when the actor may manage and the questions switch is on */
   questions?: string[];
+  /** how many packages of the hospital hold this treatment; present only while the packages switch is on */
+  packageCount?: number;
+  /** names of the newest of those packages (at most 5) */
+  packageNames?: string[];
 }
 export interface AvailableItem {
   id: number;

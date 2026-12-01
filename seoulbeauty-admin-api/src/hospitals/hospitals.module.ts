@@ -12,6 +12,8 @@ import { HospitalsTreatmentsPricesController, HospitalsTreatmentsQuestionsContro
 import { HospitalsTreatmentsService } from './hospitals.treatments.service';
 import { HospitalsTreatmentImagesReadController, HospitalsTreatmentImagesUploadController, HospitalsTreatmentImagesWriteController } from './hospitals.treatments.images.controller';
 import { HospitalsTreatmentImagesService } from './hospitals.treatments.images.service';
+import { HospitalsPackagesReadController } from './hospitals.packages.controller';
+import { HospitalsPackagesService } from './hospitals.packages.service';
 import { HospitalsOrderController, HospitalsOrderListController } from './hospitals.order.controller';
 import { HospitalsOrderService } from './hospitals.order.service';
 import { HospitalsReviewController } from './hospitals.review.controller';
@@ -21,7 +23,7 @@ import { HospitalsWriteController } from './hospitals.write.controller';
 import { HospitalsWriteService } from './hospitals.write.service';
 
 @Module({
-  controllers: [HospitalsOrderListController, HospitalsController, HospitalsStatsController, HospitalsDeleteCheckController, HospitalsDeleteController, HospitalsReviewController, HospitalsOrderController, HospitalsWriteController, HospitalsImagesReadController, HospitalsImagesWriteController, HospitalsDocumentsUploadController, HospitalsDocumentsDeleteController, HospitalsDoctorsReadController, HospitalsDoctorsWriteController, HospitalsTreatmentsReadController, HospitalsTreatmentsWriteController, HospitalsTreatmentsRemoveController, HospitalsTreatmentsPricesController, HospitalsTreatmentsQuestionsController, HospitalsTreatmentImagesReadController, HospitalsTreatmentImagesUploadController, HospitalsTreatmentImagesWriteController],
-  providers: [HospitalsService, HospitalsWriteService, HospitalsDeleteService, HospitalsReviewService, HospitalsOrderService, HospitalsImagesService, HospitalsDocumentsService, HospitalsDoctorsService, HospitalsTreatmentsService, HospitalsTreatmentImagesService],
+  controllers: [HospitalsOrderListController, HospitalsController, HospitalsStatsController, HospitalsDeleteCheckController, HospitalsDeleteController, HospitalsReviewController, HospitalsOrderController, HospitalsWriteController, HospitalsImagesReadController, HospitalsImagesWriteController, HospitalsDocumentsUploadController, HospitalsDocumentsDeleteController, HospitalsDoctorsReadController, HospitalsDoctorsWriteController, HospitalsTreatmentsReadController, HospitalsTreatmentsWriteController, HospitalsTreatmentsRemoveController, HospitalsTreatmentsPricesController, HospitalsTreatmentsQuestionsController, HospitalsTreatmentImagesReadController, HospitalsTreatmentImagesUploadController, HospitalsTreatmentImagesWriteController, HospitalsPackagesReadController],
+  providers: [HospitalsService, HospitalsWriteService, HospitalsDeleteService, HospitalsReviewService, HospitalsOrderService, HospitalsImagesService, HospitalsDocumentsService, HospitalsDoctorsService, HospitalsTreatmentsService, HospitalsTreatmentImagesService, HospitalsPackagesService],
 })
 export class HospitalsModule {}

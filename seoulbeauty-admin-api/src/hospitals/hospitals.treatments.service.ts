@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { hospitalsTreatmentsImagesEnabled, hospitalsTreatmentsPricesEnabled, hospitalsTreatmentsQuestionsEnabled, hospitalsTreatmentsRemoveEnabled, HOSPITAL_ROLES } from '../admin-auth/admin.guard';
+import { hospitalsPackagesEnabled, hospitalsTreatmentsImagesEnabled, hospitalsTreatmentsPricesEnabled, hospitalsTreatmentsQuestionsEnabled, hospitalsTreatmentsRemoveEnabled, HOSPITAL_ROLES } from '../admin-auth/admin.guard';
 import { DB, Db, DB_RW, RwDb, RwDbProvider } from '../db/db.module';
 import { canSee, num, Query, Scope, seesNothing, str } from './hospitals.logic';
 import { lockHospitalQuery } from './hospitals.images.logic';
@@ -8,6 +8,7 @@ import {
   existingAssignmentsQuery, hospitalExistsQuery, imageCountsQuery, insertAssignmentQuery, isMinAgeProblem, isMissingObject, lockAssignmentQuery, mgmtModeQuery,
   parseAssignBody, parsePatchBody, priceOptionsQuery, questionCountsQuery, reactivateQuery, removeAssignmentQuery, setMinAgeQuery, setPromotedQuery, TreatmentItem, TreatmentsView,
 } from './hospitals.treatments.logic';
+import { buildMembership, PACKAGE_NAMES_SHOWN, packageMembershipQuery } from './hospitals.packages.logic';
 import { rethrowIfWriteUnavailable } from './hospitals.upload.shared';
 
 type Row = Record<string, unknown>;
@@ -64,6 +65,16 @@ export class HospitalsTreatmentsService {
     }
   }
 
+  /** While the packages switch is on every item also says in how many packages of the hospital it is (a missing package table counts as none). */
+  private async withPackages(hospitalId: number, items: TreatmentItem[]): Promise<TreatmentItem[]> {
+    if (!hospitalsPackagesEnabled()) return items;
+    const membership = buildMembership(await this.optional(packageMembershipQuery(hospitalId), 'treatment packages'));
+    return items.map((item) => {
+      const list = membership.get(item.treatmentId) ?? [];
+      return { ...item, packageCount: list.length, packageNames: list.slice(0, PACKAGE_NAMES_SHOWN).map((p) => p.name) };
+    });
+  }
+
   /** Items of a hospital with their optional parts; `minAgeSupported` is false when the min_age column is missing or not readable. */
   private async readItems(hospitalId: number, withQuestions = false): Promise<{ items: TreatmentItem[]; minAgeSupported: boolean; questionsReadable: boolean }> {
     let rows: Row[];
@@ -83,7 +94,7 @@ export class HospitalsTreatmentsService {
       this.optional(imageCountsQuery(ids), 'treatment images'),
       this.optional(questionCountsQuery(ids), 'treatment questions'),
     ]);
-    const items = buildItems({ rows, prices, images, questions });
+    const items = await this.withPackages(hospitalId, buildItems({ rows, prices, images, questions }));
     if (!withQuestions) return { items, minAgeSupported, questionsReadable: true };
     // the texts are only attached when they could really be read: showing an empty list for questions that exist would let a save wipe them
     try {
