@@ -1,33 +1,49 @@
-/** Pure parts of the treatment packages of a hospital: checking the request bodies, the SQL statements, the price rules and the shape of the answers. */
+/**
+ * Pure parts of the treatment packages of a hospital: checking the request bodies, the SQL statements, the price rules and the shape of the answers.
+ * Prices are whole won (원), like the price options of the treatments.
+ */
+import { createHash } from 'crypto';
+import { HOSPITAL_ROLES, SUPER_ADMIN_ROLE } from '../admin-auth/admin.guard';
 import { dateOrNull, num, Query, str } from './hospitals.logic';
+import { formatDosage } from './hospitals.treatments.logic';
 
 type Row = Record<string, unknown>;
 
 export const PACKAGE_NAME_MAX = 200;
 export const PACKAGE_DESCRIPTION_MAX = 5000;
-/** The price columns are INT; prices are counted in 만원 like everywhere else on the treatment pages. */
+/** The price columns are INT. */
 export const PACKAGE_PRICE_MAX = 2_147_483_647;
 /** Treatments in one package. */
 export const PACKAGE_TREATMENT_LIMIT = 100;
 const MAX_ID = 2_147_483_647;
+/** Package names shown for one treatment in the "it is part of packages" notice. */
+export const PACKAGE_NAMES_SHOWN = 5;
+
+/** A super admin, and the hospital accounts of the hospital in question (the hospital scope itself is checked by the caller). */
+export const canManagePackages = (role: string): boolean => role === SUPER_ADMIN_ROLE || HOSPITAL_ROLES.includes(role);
 
 /** Characters (not UTF-16 units), the way the PHP page counts them. */
 const length = (s: string): number => Array.from(s).length;
 
-export type PackageField = 'name' | 'description' | 'price' | 'isActive';
+export type PackageField = 'name' | 'description' | 'price' | 'isActive' | 'treatments';
 export type PackageBodyError = { error: 'invalid_field'; field?: PackageField } | { error: 'no_treatments' };
 
+/** One treatment of a package; `optionKey` = the price option picked for it (null = the cheapest one). */
+export interface PackageTreatmentInput {
+  treatmentId: number;
+  optionKey: string | null;
+}
 export interface PackageInput {
   name: string;
   description: string;
   price: number;
-  treatmentIds: number[];
+  treatments: PackageTreatmentInput[];
 }
 export interface PackagePatch {
   name?: string;
   description?: string;
   price?: number;
-  treatmentIds?: number[];
+  treatments?: PackageTreatmentInput[];
   isActive?: 0 | 1;
 }
 export type CreateParsed = { ok: true; input: PackageInput } | { ok: false; body: PackageBodyError };
@@ -48,18 +64,31 @@ function parseDescription(v: unknown): string | null {
 function parsePrice(v: unknown): number | null {
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= PACKAGE_PRICE_MAX ? v : null;
 }
-/** Distinct positive integer ids in the order sent; anything else (also none, or more than the limit) is null. */
-export function parseTreatmentIds(v: unknown): number[] | null {
-  if (!Array.isArray(v) || v.length === 0 || v.length > PACKAGE_TREATMENT_LIMIT) return null;
-  const ids: number[] = [];
+
+const OPTION_KEY = /^[0-9a-f]{40}$/;
+
+/** [{ treatmentId, optionKey? }]: distinct treatments in the order sent; 'none' = no list / empty / too long, 'invalid' = a bad entry. */
+export function parseTreatments(v: unknown): PackageTreatmentInput[] | 'none' | 'invalid' {
+  if (!Array.isArray(v) || v.length === 0 || v.length > PACKAGE_TREATMENT_LIMIT) return 'none';
+  const out: PackageTreatmentInput[] = [];
   for (const x of v) {
-    if (typeof x !== 'number' || !Number.isInteger(x) || x <= 0 || x > MAX_ID) return null;
-    if (!ids.includes(x)) ids.push(x);
+    if (!isObject(x)) return 'invalid';
+    const id = x.treatmentId;
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || id > MAX_ID) return 'invalid';
+    const k = x.optionKey;
+    let optionKey: string | null = null;
+    if (k !== undefined && k !== null && k !== '') {
+      if (typeof k !== 'string' || !OPTION_KEY.test(k)) return 'invalid';
+      optionKey = k;
+    }
+    if (!out.some((t) => t.treatmentId === id)) out.push({ treatmentId: id, optionKey });
   }
-  return ids;
+  return out;
 }
 
-/** { name, description?, price, treatmentIds }: name and price are required, the description defaults to "". */
+const treatmentsError = (r: 'none' | 'invalid'): PackageBodyError => (r === 'none' ? { error: 'no_treatments' } : { error: 'invalid_field', field: 'treatments' });
+
+/** { name, description?, price, treatments }: name and price are required, the description defaults to "". */
 export function parseCreateBody(body: unknown): CreateParsed {
   if (!isObject(body)) return { ok: false, body: { error: 'invalid_field' } };
   const name = parseName(body.name);
@@ -68,9 +97,9 @@ export function parseCreateBody(body: unknown): CreateParsed {
   if (description === null) return { ok: false, body: { error: 'invalid_field', field: 'description' } };
   const price = parsePrice(body.price);
   if (price === null) return { ok: false, body: { error: 'invalid_field', field: 'price' } };
-  const treatmentIds = parseTreatmentIds(body.treatmentIds);
-  if (treatmentIds === null) return { ok: false, body: { error: 'no_treatments' } };
-  return { ok: true, input: { name, description, price, treatmentIds } };
+  const treatments = parseTreatments(body.treatments);
+  if (typeof treatments === 'string') return { ok: false, body: treatmentsError(treatments) };
+  return { ok: true, input: { name, description, price, treatments } };
 }
 
 /** The same fields, each optional (at least one); isActive is an explicit boolean so repeating a request changes nothing more. */
@@ -92,10 +121,10 @@ export function parsePatchBody(body: unknown): PatchParsed {
     if (price === null) return { ok: false, body: { error: 'invalid_field', field: 'price' } };
     patch.price = price;
   }
-  if (body.treatmentIds !== undefined) {
-    const ids = parseTreatmentIds(body.treatmentIds);
-    if (ids === null) return { ok: false, body: { error: 'no_treatments' } };
-    patch.treatmentIds = ids;
+  if (body.treatments !== undefined) {
+    const treatments = parseTreatments(body.treatments);
+    if (typeof treatments === 'string') return { ok: false, body: treatmentsError(treatments) };
+    patch.treatments = treatments;
   }
   if (body.isActive !== undefined) {
     if (typeof body.isActive !== 'boolean') return { ok: false, body: { error: 'invalid_field', field: 'isActive' } };
@@ -105,22 +134,119 @@ export function parsePatchBody(body: unknown): PatchParsed {
   return { ok: true, patch };
 }
 
+// ---- price options of a treatment ----
+
+/** One price option of a treatment (a row of the price option table, or the old single price of an assignment without options: key ''). */
+export interface PackageOption {
+  /** sha1 of name / body part / dosage / unit; stays the same when the price form is saved again. '' = the old single price. */
+  key: string;
+  optionName: string;
+  bodyPart: string;
+  dosageValue: string;
+  dosageUnit: string;
+  regularPrice: number;
+  price: number;
+  /** What a package counts: the regular price (정가), or the sale price when there is no regular price. Always above 0. */
+  effectivePrice: number;
+  isRepresentative: boolean;
+}
+
+/** The price a package counts for an option: the regular price (정가), else the sale price (할인가), else 0. */
+export const effectivePrice = (regularPrice: number, price: number): number => (regularPrice > 0 ? regularPrice : price > 0 ? price : 0);
+
+export const optionKey = (o: { optionName: string; bodyPart: string; dosageValue: string; dosageUnit: string }): string =>
+  createHash('sha1').update(JSON.stringify([o.optionName.trim(), o.bodyPart.trim(), o.dosageValue.trim(), o.dosageUnit.trim()])).digest('hex');
+
+/** What the hospital can price: its active assignments with their options. `options` holds only priced options. */
+export interface PriceBook {
+  options: Map<number, PackageOption[]>;
+  /** treatments that are active assignments of the hospital */
+  assigned: Set<number>;
+}
+
+/**
+ * Rows of optionRowsQuery -> the price book. An assignment with priced options offers those; one without offers its old single price
+ * (the smaller positive of price_min / price_max, as the PHP page does) under key ''. Equal options of two assignments count once.
+ */
+export function buildPriceBook(rows: Row[]): PriceBook {
+  type Assignment = { treatmentId: number; legacy: number; options: PackageOption[] };
+  const assignments = new Map<number, Assignment>();
+  const order: number[] = [];
+  const assigned = new Set<number>();
+  for (const r of rows) {
+    const htId = num(r.ht_id);
+    const treatmentId = num(r.treatment_id);
+    assigned.add(treatmentId);
+    let a = assignments.get(htId);
+    if (!a) {
+      const min = Math.trunc(num(r.price_min));
+      const max = Math.trunc(num(r.price_max));
+      a = { treatmentId, legacy: min > 0 ? min : max > 0 ? max : 0, options: [] };
+      assignments.set(htId, a);
+      order.push(htId);
+    }
+    if (r.hp_id === null || r.hp_id === undefined) continue;
+    const regularPrice = Math.trunc(num(r.regular_price));
+    const price = Math.trunc(num(r.price));
+    const eff = effectivePrice(regularPrice, price);
+    if (eff <= 0) continue;
+    const base = { optionName: str(r.option_name), bodyPart: str(r.body_part), dosageValue: formatDosage(r.dosage_value), dosageUnit: str(r.dosage_unit) };
+    a.options.push({ key: optionKey(base), ...base, regularPrice, price, effectivePrice: eff, isRepresentative: num(r.is_representative) === 1 });
+  }
+  const options = new Map<number, PackageOption[]>();
+  for (const htId of order) {
+    const a = assignments.get(htId)!;
+    const list = options.get(a.treatmentId) ?? [];
+    const offered = a.options.length > 0
+      ? a.options
+      : a.legacy > 0 ? [{ key: '', optionName: '', bodyPart: '', dosageValue: '', dosageUnit: '', regularPrice: 0, price: a.legacy, effectivePrice: a.legacy, isRepresentative: false }] : [];
+    for (const o of offered) if (!list.some((x) => x.key === o.key)) list.push(o);
+    options.set(a.treatmentId, list);
+  }
+  return { options, assigned };
+}
+
+/** The cheapest option (the representative one first when prices tie); null = nothing priced. */
+export function cheapestOption(options: PackageOption[]): PackageOption | null {
+  let best: PackageOption | null = null;
+  for (const o of options) {
+    if (!best || o.effectivePrice < best.effectivePrice || (o.effectivePrice === best.effectivePrice && o.isRepresentative && !best.isRepresentative)) best = o;
+  }
+  return best;
+}
+
+/**
+ * The option a package counts for a treatment: the one picked (by key), else the cheapest.
+ * `changed` = a key was picked but the treatment no longer has such an option (the package falls back to the cheapest and the admin should pick again).
+ */
+export function resolveOption(options: PackageOption[], chosenKey: string | null): { option: PackageOption | null; changed: boolean } {
+  if (options.length === 0) return { option: null, changed: false };
+  if (chosenKey) {
+    const found = options.find((o) => o.key === chosenKey);
+    if (found) return { option: found, changed: false };
+    return { option: cheapestOption(options), changed: true };
+  }
+  return { option: cheapestOption(options), changed: false };
+}
+
 // ---- price rules ----
 
-export type PriceProblem = 'missing_price' | 'no_prices' | 'price_above_total';
+export type PriceProblem = 'missing_price' | 'no_prices' | 'price_above_total' | 'invalid_option';
 
-/** Prices of the chosen treatments are the hospital's own current prices; the client never sends the total. */
-export function totalOf(ids: number[], prices: Map<number, number>): number {
-  return ids.reduce((sum, id) => sum + Math.max(0, prices.get(id) ?? 0), 0);
+/** What the chosen treatments cost in total and the option stored for each (a picked key must exist now: 'invalid_option'; no priced option: 'missing_price'). */
+export function priceSelection(inputs: PackageTreatmentInput[], book: PriceBook): { total: number; problem: PriceProblem | null } {
+  let total = 0;
+  for (const t of inputs) {
+    const options = book.options.get(t.treatmentId) ?? [];
+    if (!book.assigned.has(t.treatmentId) || options.length === 0) return { total: 0, problem: 'missing_price' };
+    if (t.optionKey && !options.some((o) => o.key === t.optionKey)) return { total: 0, problem: 'invalid_option' };
+    total += resolveOption(options, t.optionKey).option!.effectivePrice;
+  }
+  return { total, problem: total <= 0 ? 'no_prices' : null };
 }
 
-/** null = fine; every chosen treatment must have a price, and the package price may not be above their total. */
-export function priceProblem(ids: number[], prices: Map<number, number>, packagePrice: number): PriceProblem | null {
-  if (ids.some((id) => (prices.get(id) ?? 0) <= 0)) return 'missing_price';
-  const total = totalOf(ids, prices);
-  if (total <= 0) return 'no_prices';
-  return packagePrice > total ? 'price_above_total' : null;
-}
+/** null = fine; the package price may not be above the total of the chosen treatments. */
+export const packagePriceProblem = (total: number, packagePrice: number): PriceProblem | null => (packagePrice > total ? 'price_above_total' : null);
 
 /** Percent off with one decimal (same as the PHP page); 0 when there is no total to compare with. */
 export const discountPercent = (original: number, price: number): number =>
@@ -130,13 +256,6 @@ export const discountPercent = (original: number, price: number): number =>
 
 const placeholders = (n: number): string => Array.from({ length: n }, () => '?').join(',');
 
-/**
- * The hospital's own price of a treatment: its lowest positive price option, else the lowest listed minimum, else the maximum, else 0.
- * `ht` is the alias of gangnamunni_hospital_treatments in the query that embeds this.
- */
-const ACTUAL_PRICE_SQL = (ht: string): string =>
-  `COALESCE((SELECT MIN(hp.price) FROM gangnamunni_hospital_treatment_prices hp WHERE hp.hospital_treatment_id = ${ht}.id AND hp.price > 0), NULLIF(${ht}.price_min, 0), NULLIF(${ht}.price_max, 0), 0)`;
-
 export const packagesQuery = (hospitalId: number): Query => ({
   sql: `SELECT id, hospital_id, name, description, package_price, original_price, is_active, created_at, updated_at
     FROM gangnamunni_treatment_packages WHERE hospital_id = ? AND deleted_at IS NULL
@@ -144,18 +263,17 @@ export const packagesQuery = (hospitalId: number): Query => ({
   values: [hospitalId],
 });
 
-export const packageItemsQuery = (hospitalId: number, packageIds: number[]): Query => ({
-  sql: `SELECT pi.package_id, pi.treatment_id, pi.sort_order, tm.name AS treatment_name, tc.name AS category_name,
-      COALESCE((SELECT MIN(${ACTUAL_PRICE_SQL('ht')}) FROM gangnamunni_hospital_treatments ht
-        WHERE ht.hospital_id = ? AND ht.treatment_id = pi.treatment_id AND ht.status = 'active' AND ht.is_active = 1), 0) AS actual_price,
-      EXISTS (SELECT 1 FROM gangnamunni_hospital_treatments ht2
-        WHERE ht2.hospital_id = ? AND ht2.treatment_id = pi.treatment_id AND ht2.status = 'active' AND ht2.is_active = 1) AS assigned
+/** Items of the given packages; `withKey` = the price_option_key column exists (without it the picked options are unknown: the cheapest counts). */
+export const packageItemsQuery = (hospitalId: number, packageIds: number[], withKey: boolean): Query => ({
+  sql: `SELECT pi.package_id, pi.treatment_id, pi.sort_order${withKey ? ', pi.price_option_key' : ''}, tm.name AS treatment_name, tc.name AS category_name,
+      EXISTS (SELECT 1 FROM gangnamunni_hospital_treatments ht
+        WHERE ht.hospital_id = ? AND ht.treatment_id = pi.treatment_id AND ht.status = 'active' AND ht.is_active = 1) AS assigned
     FROM gangnamunni_treatment_package_items pi
     LEFT JOIN gangnamunni_treatment_master tm ON tm.id = pi.treatment_id
     LEFT JOIN gangnamunni_treatment_categories tc ON tc.id = tm.category_id
     WHERE pi.package_id IN (${placeholders(packageIds.length)})
     ORDER BY pi.package_id ASC, pi.sort_order ASC, pi.id ASC`,
-  values: [hospitalId, hospitalId, ...packageIds],
+  values: [hospitalId, ...packageIds],
 });
 
 export const packageStatsQuery = (hospitalId: number): Query => ({
@@ -165,17 +283,33 @@ export const packageStatsQuery = (hospitalId: number): Query => ({
   values: [hospitalId],
 });
 
-/** What a package of this hospital can be made of: its active assignments (one row per treatment) with the hospital's own price. */
+/** The treatments a package of this hospital can be made of (active assignments, one row per treatment). */
 export const availableTreatmentsQuery = (hospitalId: number): Query => ({
-  sql: `SELECT tm.id, tm.name, tm.category_id, tc.name AS category_name, MIN(${ACTUAL_PRICE_SQL('ht')}) AS actual_price
+  sql: `SELECT DISTINCT tm.id, tm.name, tm.category_id, tc.name AS category_name, tc.sort_order AS category_order
     FROM gangnamunni_hospital_treatments ht
     JOIN gangnamunni_treatment_master tm ON tm.id = ht.treatment_id
     LEFT JOIN gangnamunni_treatment_categories tc ON tc.id = tm.category_id
     WHERE ht.hospital_id = ? AND ht.status = 'active' AND ht.is_active = 1 AND tm.is_active = 1
-    GROUP BY tm.id, tm.name, tm.category_id, tc.name, tc.sort_order
     ORDER BY tc.sort_order ASC, tc.name ASC, tm.name ASC`,
   values: [hospitalId],
 });
+
+/**
+ * Active assignments of the hospital with their price option rows (one row per option, one row for an assignment without options).
+ * `treatmentIds` limits it to those treatments (an empty list gives nothing); null = all.
+ */
+export const optionRowsQuery = (hospitalId: number, treatmentIds: number[] | null): Query => {
+  if (treatmentIds !== null && treatmentIds.length === 0) return { sql: 'SELECT 1 AS none FROM DUAL WHERE 1 = 0', values: [] };
+  return {
+    sql: `SELECT ht.id AS ht_id, ht.treatment_id, ht.price_min, ht.price_max,
+        hp.id AS hp_id, hp.option_name, hp.body_part, hp.dosage_value, hp.dosage_unit, hp.regular_price, hp.price, hp.is_representative
+      FROM gangnamunni_hospital_treatments ht
+      LEFT JOIN gangnamunni_hospital_treatment_prices hp ON hp.hospital_treatment_id = ht.id
+      WHERE ht.hospital_id = ? AND ht.status = 'active' AND ht.is_active = 1${treatmentIds === null ? '' : ` AND ht.treatment_id IN (${placeholders(treatmentIds.length)})`}
+      ORDER BY ht.treatment_id ASC, ht.id ASC, hp.sort_order ASC, hp.id ASC`,
+    values: treatmentIds === null ? [hospitalId] : [hospitalId, ...treatmentIds],
+  };
+};
 
 /** The hospital that owns a live (not deleted) package; the scope is checked against this, never against a client-sent hospital id. */
 export const packageOwnerQuery = (packageId: number): Query => ({
@@ -183,22 +317,17 @@ export const packageOwnerQuery = (packageId: number): Query => ({
   values: [packageId],
 });
 
+/** Which packages of the hospital hold which treatments (for the "this treatment is part of packages" notice). */
+export const packageMembershipQuery = (hospitalId: number): Query => ({
+  sql: `SELECT pi.treatment_id, p.id AS package_id, p.name
+    FROM gangnamunni_treatment_package_items pi
+    JOIN gangnamunni_treatment_packages p ON p.id = pi.package_id
+    WHERE p.hospital_id = ? AND p.deleted_at IS NULL
+    ORDER BY p.created_at DESC, p.id DESC`,
+  values: [hospitalId],
+});
+
 // ---- writes (write pool, inside one transaction) ----
-
-/** Of the given treatments, those that are active assignments of the hospital. */
-export const assignedTreatmentIdsQuery = (hospitalId: number, ids: number[]): Query => ({
-  sql: `SELECT DISTINCT treatment_id FROM gangnamunni_hospital_treatments
-    WHERE hospital_id = ? AND status = 'active' AND is_active = 1 AND treatment_id IN (${placeholders(ids.length)})`,
-  values: [hospitalId, ...ids],
-});
-
-export const actualPricesQuery = (hospitalId: number, ids: number[]): Query => ({
-  sql: `SELECT ht.treatment_id, MIN(${ACTUAL_PRICE_SQL('ht')}) AS actual_price
-    FROM gangnamunni_hospital_treatments ht
-    WHERE ht.hospital_id = ? AND ht.status = 'active' AND ht.is_active = 1 AND ht.treatment_id IN (${placeholders(ids.length)})
-    GROUP BY ht.treatment_id`,
-  values: [hospitalId, ...ids],
-});
 
 /** Locks the live package row of this hospital for the rest of the transaction. */
 export const lockPackageQuery = (hospitalId: number, packageId: number): Query => ({
@@ -206,8 +335,9 @@ export const lockPackageQuery = (hospitalId: number, packageId: number): Query =
   values: [packageId, hospitalId],
 });
 
-export const packageTreatmentIdsQuery = (packageId: number): Query => ({
-  sql: 'SELECT treatment_id FROM gangnamunni_treatment_package_items WHERE package_id = ? ORDER BY sort_order ASC, id ASC',
+/** The treatments and picked options of a package, in order (only usable inside a transaction that locked the package). */
+export const packageTreatmentsQuery = (packageId: number): Query => ({
+  sql: 'SELECT treatment_id, price_option_key FROM gangnamunni_treatment_package_items WHERE package_id = ? ORDER BY sort_order ASC, id ASC',
   values: [packageId],
 });
 
@@ -238,9 +368,9 @@ export const deletePackageItemsQuery = (packageId: number): Query => ({
   values: [packageId],
 });
 
-export const insertPackageItemQuery = (packageId: number, treatmentId: number, sortOrder: number): Query => ({
-  sql: 'INSERT INTO gangnamunni_treatment_package_items (package_id, treatment_id, sort_order) VALUES (?, ?, ?)',
-  values: [packageId, treatmentId, sortOrder],
+export const insertPackageItemQuery = (packageId: number, treatmentId: number, sortOrder: number, key: string | null): Query => ({
+  sql: 'INSERT INTO gangnamunni_treatment_package_items (package_id, treatment_id, sort_order, price_option_key) VALUES (?, ?, ?, ?)',
+  values: [packageId, treatmentId, sortOrder, key],
 });
 
 // ---- the answers ----
@@ -249,17 +379,24 @@ export interface PackageTreatment {
   treatmentId: number;
   name: string;
   categoryName: string;
-  /** The hospital's current price in 만원; 0 = none. */
-  price: number;
-  /** false = the hospital no longer has this treatment active (the price is then 0). */
+  /** false = the hospital no longer has this treatment active */
   assigned: boolean;
+  /** The option counted now (the picked one, else the cheapest); null / '' fields when nothing is priced. */
+  option: PackageOption | null;
+  /** The key stored for this item (what the admin picked); null = the cheapest was meant. */
+  pickedKey: string | null;
+  /** The picked option is gone: the cheapest counts now and the admin should pick again. */
+  optionChanged: boolean;
 }
 export interface PackageItem {
   id: number;
   name: string;
   description: string;
   packagePrice: number;
+  /** The total stored when the package was saved. */
   originalPrice: number;
+  /** The total of the same treatments at today's prices (it differs from originalPrice when prices were edited afterwards). */
+  currentTotal: number;
   discountPercent: number;
   isActive: boolean;
   treatments: PackageTreatment[];
@@ -275,9 +412,12 @@ export interface AvailableTreatment {
   id: number;
   name: string;
   categoryName: string;
-  /** The hospital's current price in 만원; 0 = none, such a treatment cannot be part of a package. */
-  price: number;
+  /** Priced options to pick from; empty = no price, such a treatment cannot be part of a package. */
+  options: PackageOption[];
   priced: boolean;
+  /** The option counted when none is picked (the cheapest); null when nothing is priced or only the old single price exists. */
+  defaultKey: string | null;
+  defaultPrice: number;
 }
 export interface PackagesView {
   items: PackageItem[];
@@ -291,33 +431,39 @@ export interface PackagesView {
 /** Category shown for a treatment without one (same label as the PHP page). */
 const NO_CATEGORY = '미분류';
 
-export function buildPackages(rows: Row[], itemRows: Row[]): PackageItem[] {
+export function buildPackages(rows: Row[], itemRows: Row[], book: PriceBook): PackageItem[] {
   const byPackage = new Map<number, PackageTreatment[]>();
   for (const r of itemRows) {
     const packageId = num(r.package_id);
-    const price = Math.max(0, num(r.actual_price));
+    const treatmentId = num(r.treatment_id);
+    const pickedKey = str(r.price_option_key) || null;
+    const { option, changed } = resolveOption(book.options.get(treatmentId) ?? [], pickedKey);
     const list = byPackage.get(packageId) ?? [];
     list.push({
-      treatmentId: num(r.treatment_id),
+      treatmentId,
       name: str(r.treatment_name),
       categoryName: str(r.category_name) || NO_CATEGORY,
-      price,
       assigned: num(r.assigned) === 1,
+      option,
+      pickedKey,
+      optionChanged: changed,
     });
     byPackage.set(packageId, list);
   }
   return rows.map((r) => {
     const originalPrice = num(r.original_price);
     const packagePrice = num(r.package_price);
+    const treatments = byPackage.get(num(r.id)) ?? [];
     return {
       id: num(r.id),
       name: str(r.name),
       description: str(r.description),
       packagePrice,
       originalPrice,
+      currentTotal: treatments.reduce((sum, t) => sum + (t.option?.effectivePrice ?? 0), 0),
       discountPercent: discountPercent(originalPrice, packagePrice),
       isActive: num(r.is_active) === 1,
-      treatments: byPackage.get(num(r.id)) ?? [],
+      treatments,
       createdAt: dateOrNull(r.created_at),
       updatedAt: dateOrNull(r.updated_at),
     };
@@ -330,15 +476,30 @@ export const buildPackageStats = (r: Row | null | undefined): PackageStats => ({
   avgDiscount: Math.round(num(r?.avg_discount) * 10) / 10,
 });
 
-export const buildAvailableTreatments = (rows: Row[]): AvailableTreatment[] =>
+export const buildAvailableTreatments = (rows: Row[], book: PriceBook): AvailableTreatment[] =>
   rows.map((r) => {
-    const price = Math.max(0, num(r.actual_price));
-    return { id: num(r.id), name: str(r.name), categoryName: str(r.category_name) || NO_CATEGORY, price, priced: price > 0 };
+    const id = num(r.id);
+    const options = book.options.get(id) ?? [];
+    const cheapest = cheapestOption(options);
+    return {
+      id,
+      name: str(r.name),
+      categoryName: str(r.category_name) || NO_CATEGORY,
+      options,
+      priced: options.length > 0,
+      defaultKey: cheapest && cheapest.key !== '' ? cheapest.key : null,
+      defaultPrice: cheapest?.effectivePrice ?? 0,
+    };
   });
 
-/** Prices by treatment id from actualPricesQuery rows. */
-export function priceMap(rows: Row[]): Map<number, number> {
-  const m = new Map<number, number>();
-  for (const r of rows) m.set(num(r.treatment_id), Math.max(0, num(r.actual_price)));
+/** Treatment id -> the packages (newest first) that hold it. */
+export function buildMembership(rows: Row[]): Map<number, { id: number; name: string }[]> {
+  const m = new Map<number, { id: number; name: string }[]>();
+  for (const r of rows) {
+    const id = num(r.treatment_id);
+    const list = m.get(id) ?? [];
+    if (!list.some((p) => p.id === num(r.package_id))) list.push({ id: num(r.package_id), name: str(r.name) });
+    m.set(id, list);
+  }
   return m;
 }
