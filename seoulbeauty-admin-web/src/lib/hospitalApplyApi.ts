@@ -1,6 +1,7 @@
 // The three calls the registration page makes: the lists it offers (treatments, units), the duplicate check of the
 // phone number and the registration itself (one multipart request: a `payload` JSON text and the chosen files).
 
+import { writeFetch } from "./cache";
 import { BASE_PATH } from "./config";
 import { priceState, type CategoryOption, type DayStatus, type Draft, type TreatmentOption } from "./hospitalApply";
 import { WEEKDAYS } from "./hospitals";
@@ -150,7 +151,7 @@ export type SubmitResult = { ok: true; id: number } | SubmitFailure;
 
 export async function submitApplication(draft: Draft, signal?: AbortSignal): Promise<SubmitResult> {
   try {
-    const res = await fetch(`${BASE_PATH}/api/v1/hospital-apply`, {
+    const res = await writeFetch(`${BASE_PATH}/api/v1/hospital-apply`, {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",

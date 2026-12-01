@@ -13,6 +13,7 @@ import { BASE_PATH, NEST_LOGIN_ON, PHP_LEGACY_URL, PHP_LOGOUT_URL } from "@/lib/
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/locale";
 import { buildMenu, FAVORITES_GROUP_KEY, withFavorites, homeRoute, isActiveRoute, type MenuItem } from "@/lib/menu";
+import { prefetchRoute } from "@/lib/prefetch";
 import { useMenuFavorites } from "@/lib/useMenuFavorites";
 import { showUnitToast } from "./treatment-units/UnitToast";
 import { getServerTheme, getTheme, setTheme, subscribeTheme } from "@/lib/theme";
@@ -186,7 +187,15 @@ function AdminFrame({ children }: { children: ReactNode }) {
         <li key={item.key}>
           <div className={`nav-row${star ? " nav-row--star" : ""}${active ? " is-current" : ""}`}>
             {star}
-            <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} onClick={() => setDrawerOpen(false)}>
+            <Link
+              href={item.href}
+              className="nav-item"
+              aria-current={active ? "page" : undefined}
+              onClick={() => setDrawerOpen(false)}
+              onMouseEnter={() => prefetchRoute(item.href)}
+              onFocus={() => prefetchRoute(item.href)}
+              onTouchStart={() => prefetchRoute(item.href)}
+            >
               <span className="nav-item__label">{label}</span>
               {item.key === "hospital_archive" && dueBadge > 0 ? (
                 <span className="nav-badge" role="img" aria-label={t("menu.archiveDue", { n: dueBadge })} title={t("menu.archiveDue", { n: dueBadge })}>{dueBadge}</span>

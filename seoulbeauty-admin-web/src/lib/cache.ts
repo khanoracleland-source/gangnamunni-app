@@ -26,6 +26,11 @@ const RULES: Record<string, { fresh: number; stale: number }> = {
   "/v1/moderation/hospitals": { fresh: 60, stale: 600 },
   "/v1/consultations/hospitals": { fresh: 60, stale: 600 },
   "/v1/moderation/community/categories": { fresh: 60, stale: 600 },
+  // Lists a menu link warms up before the click (lib/prefetch.ts): a short window, never an old copy.
+  "/v1/hospitals": { fresh: 30, stale: 0 },
+  "/v1/members": { fresh: 30, stale: 0 },
+  "/v1/members/summary": { fresh: 30, stale: 0 },
+  "/v1/admins": { fresh: 30, stale: 0 },
   // Side menu: the same three reads run on every page change (the shell mounts again with each page).
   "/v1/menu/favorites": { fresh: 300, stale: 0 },
   "/v1/alerts/unread": { fresh: 20, stale: 0 },
