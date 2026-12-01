@@ -8,7 +8,8 @@ import { Notice, Pill, Section, ActivePill } from "../hospitals/parts";
 import AdminFormDialog from "./AdminFormDialog";
 import DeleteAdminDialog from "./DeleteAdminDialog";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
-import { fetchAdmins, fetchMe, setAdminActive, type AdminAccount, type AdminListData, type Me } from "@/lib/api";
+import { fetchAdmins, fetchHospital, fetchMe, setAdminActive, type AdminAccount, type AdminListData, type Me } from "@/lib/api";
+import type { AdminForm } from "@/lib/admins";
 import { PHP_BASE_URL, loginUrl } from "@/lib/config";
 import { formatDayTime } from "@/lib/format";
 import { groupAccounts, isKnownRole, passedDays } from "@/lib/admins";
@@ -74,7 +75,28 @@ export default function AdminList() {
   // Writing is on and the viewer may write: a super admin everywhere, every other role on its own account.
   const canWrite = me?.features.adminsWrite === true && list !== null;
   const superViewer = list?.scope === "all";
-  const [form, setForm] = useState<{ account: AdminAccount | null } | null>(null);
+  const [form, setForm] = useState<{ account: AdminAccount | null; initial?: Partial<AdminForm> } | null>(null);
+  // "/admins?newFor=<hospital id>" (after an approval): open the add-account form already filled with that hospital's contact.
+  const handledNewFor = useRef(false);
+  const readyToAdd = canWrite && superViewer;
+  useEffect(() => {
+    if (handledNewFor.current || !readyToAdd) return;
+    handledNewFor.current = true;
+    const raw = new URLSearchParams(window.location.search).get("newFor");
+    if (raw === null) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const id = /^[1-9][0-9]{0,9}$/.test(raw) ? Number(raw) : 0;
+    if (id === 0) return;
+    void fetchHospital(id).then((res) => {
+      if (!res.ok) return;
+      const h = res.data.hospital;
+      const local = h.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 30);
+      setForm({
+        account: null,
+        initial: { role: "hospital_admin", hospitalId: h.id, hospitalName: h.name, name: h.contactName || h.name, email: h.email, phone: h.contactPhone, username: local.length >= 3 ? local : "" },
+      });
+    });
+  }, [readyToAdd]);
   const [removing, setRemoving] = useState<AdminAccount | null>(null);
   const [ask, setAsk] = useState<{ account: AdminAccount; next: boolean } | null>(null);
   const [working, setWorking] = useState(false);
@@ -172,6 +194,7 @@ export default function AdminList() {
           {form ? (
             <AdminFormDialog
               account={form.account}
+              initial={form.initial}
               superViewer={superViewer}
               onClose={() => setForm(null)}
               onSaved={(item) => {

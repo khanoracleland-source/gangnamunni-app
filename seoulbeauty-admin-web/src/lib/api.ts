@@ -1161,9 +1161,12 @@ export async function approveHospital(id: number): Promise<WriteResult<{ status:
 }
 
 /** Super admin only, pending applications only. `reason` is required (400 `reason_required` when empty); 409 `already_reviewed`. */
-export async function rejectHospital(id: number, reason: string): Promise<WriteResult<{ status: string }>> {
+export async function rejectHospital(id: number, reason: string): Promise<WriteResult<{ status: string; mail: "sent" | "no_address" | "failed" }>> {
   const res = await sendJson("POST", `/v1/hospitals/${encodeURIComponent(String(id))}/reject`, { reason });
-  return res.ok ? { ok: true, data: { status: str(res.data.status) } } : res;
+  if (!res.ok) return res;
+  // The reason is also mailed to the applicant; "mail" says what became of it (the rejection stands either way).
+  const mail = res.data.mail === "sent" ? "sent" : res.data.mail === "no_address" ? "no_address" : "failed";
+  return { ok: true, data: { status: str(res.data.status), mail } };
 }
 
 // ───────── Map ─────────

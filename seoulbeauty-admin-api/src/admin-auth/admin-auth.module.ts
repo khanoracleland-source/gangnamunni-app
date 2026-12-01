@@ -14,6 +14,6 @@ import { V1ExceptionFilter } from './v1-exception.filter';
 @Module({
   controllers: [AuthController, ResetController],
   providers: [NestSessionStore, AdminLoginService, NestSessionsEnabledGuard, AdminMailService, AdminResetService, ResetEnabledGuard, AdminSessionService, SuperAdminGuard, AdminGuard, AdminsAccessGuard, AdminsEnabledGuard, AdminsWriteEnabledGuard, HospitalsDeleteEnabledGuard, HospitalsEnabledGuard, HospitalsReviewEnabledGuard, HospitalsWriteEnabledGuard, CsrfGuard, SuperAdminRoleGuard, { provide: APP_GUARD, useClass: AdminPanelGuard }, { provide: APP_FILTER, useClass: V1ExceptionFilter }],
-  exports: [NestSessionStore, AdminSessionService, SuperAdminGuard, AdminGuard, AdminsAccessGuard, AdminsEnabledGuard, AdminsWriteEnabledGuard, HospitalsDeleteEnabledGuard, HospitalsEnabledGuard, HospitalsReviewEnabledGuard, HospitalsWriteEnabledGuard, CsrfGuard, SuperAdminRoleGuard],
+  exports: [AdminMailService, NestSessionStore, AdminSessionService, SuperAdminGuard, AdminGuard, AdminsAccessGuard, AdminsEnabledGuard, AdminsWriteEnabledGuard, HospitalsDeleteEnabledGuard, HospitalsEnabledGuard, HospitalsReviewEnabledGuard, HospitalsWriteEnabledGuard, CsrfGuard, SuperAdminRoleGuard],
 })
 export class AdminAuthModule {}

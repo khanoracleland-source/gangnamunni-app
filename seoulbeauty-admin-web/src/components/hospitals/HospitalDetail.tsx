@@ -212,7 +212,13 @@ export default function HospitalDetail({ id }: { id: string }) {
           : await setHospitalActive(h.id, confirm === "activate");
     setWorking(false);
     if (res.ok) {
-      if (confirm === "approve") toast.success(t("rv.flash.approved"));
+      if (confirm === "approve") {
+        // The hospital has no login yet: a super admin who may write accounts is led to the add-account form for it.
+        if (me?.features.adminsWrite === true) {
+          const hospitalId = h.id;
+          toast.success(t("rv.flash.approvedNeedsAccount"), { duration: 20000, action: { label: t("rv.flash.createAccount"), onClick: () => router.push(`/admins?newFor=${hospitalId}`) } });
+        } else toast.success(t("rv.flash.approved"));
+      }
       else setFlash(confirm === "review" ? "reviewed" : confirm === "activate" ? "active" : "inactive");
       setConfirm(null);
       retry();
@@ -446,9 +452,10 @@ export default function HospitalDetail({ id }: { id: string }) {
               hospitalId={h.id}
               hospitalName={h.name || t("h.noName")}
               onClose={() => setRejecting(false)}
-              onRejected={() => {
+              onRejected={(mail) => {
                 setRejecting(false);
-                toast.success(t("rv.flash.rejected"));
+                if (mail === "sent") toast.success(t("rv.flash.rejectedMailed"));
+                else toast.warning(t(mail === "no_address" ? "rv.flash.rejectedNoAddress" : "rv.flash.rejectedMailFailed"));
                 router.push("/hospitals?pending=1");
               }}
               onReload={() => {

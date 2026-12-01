@@ -28,11 +28,14 @@ const without = (e: Errors, key: string): Errors => {
  */
 export default function AdminFormDialog({
   account,
+  initial,
   superViewer,
   onClose,
   onSaved,
 }: {
   account: AdminAccount | null;
+  /** Values a new account starts with (the hospital that was just approved); ignored when editing. */
+  initial?: Partial<AdminForm>;
   superViewer: boolean;
   onClose: () => void;
   /** Called after the server accepted the change; `item` is the account as stored. */
@@ -43,7 +46,7 @@ export default function AdminFormDialog({
   const mine = account?.isSelf === true;
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [form, setForm] = useState<AdminForm>(() => (account ? formFromAccount(account) : emptyForm()));
+  const [form, setForm] = useState<AdminForm>(() => (account ? formFromAccount(account) : { ...emptyForm(), ...initial }));
   const [errors, setErrors] = useState<Errors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -216,6 +219,7 @@ export default function AdminFormDialog({
           </fieldset>
         </div>
 
+        {mode === "create" && initial?.hospitalId ? <div className="dialog__err"><Notice>{t("ad.f.fromHospital")}</Notice></div> : null}
         {banner ? <div className="dialog__err"><Notice tone="warn" icon="alert">{banner}</Notice></div> : null}
         <div className="dialog__foot">
           <button type="button" className="btn btn--ghost" onClick={() => ref.current?.close()} disabled={busy}>{t("h.c.cancel")}</button>

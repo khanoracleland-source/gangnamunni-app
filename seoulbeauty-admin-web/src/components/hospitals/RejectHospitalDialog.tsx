@@ -24,7 +24,7 @@ export default function RejectHospitalDialog({
   hospitalId: number;
   hospitalName: string;
   onClose: () => void;
-  onRejected: () => void;
+  onRejected: (mail: "sent" | "no_address" | "failed") => void;
   onReload: () => void;
 }) {
   const t = useT();
@@ -55,7 +55,7 @@ export default function RejectHospitalDialog({
     setFieldError(false);
     const res = await rejectHospital(hospitalId, reason.trim());
     if (res.ok) {
-      onRejected();
+      onRejected(res.data.mail);
       return;
     }
     setBusy(false);

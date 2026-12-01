@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { DB_RW, RwDb, RwDbProvider } from '../db/db.module';
 import { Query } from './hospitals.logic';
-import { approveQuery, lockApplicationQuery, parseRejectBody, rejectQuery, ReviewOutcome } from './hospitals.review.logic';
+import { AdminMailService } from '../admin-auth/admin-mail.service';
+import { ApplicantRow, applicantEmail, approveQuery, lockApplicationQuery, parseRejectBody, rejectMail, rejectQuery, ReviewOutcome } from './hospitals.review.logic';
 
 export interface ReviewActor {
   id: number;
@@ -21,7 +22,7 @@ const UNAVAILABLE_ERRNO = [1044, 1045, 1142, 1143, 1040];
 export class HospitalsReviewService {
   private readonly log = new Logger('HospitalsReview');
 
-  constructor(@Inject(DB_RW) private readonly rw: RwDbProvider) {}
+  constructor(@Inject(DB_RW) private readonly rw: RwDbProvider, private readonly mail: AdminMailService) {}
 
   private pool(): RwDb {
     const pool = this.rw.get();
@@ -34,17 +35,34 @@ export class HospitalsReviewService {
 
   approve(actor: ReviewActor, id: number): Promise<{ ok: true; id: number; status: 'approved' }> {
     if (id <= 0) throw new NotFoundException({ error: 'not_found' });
-    return this.review(actor, id, 'approved', approveQuery(id, actor.name));
+    return this.review(actor, id, 'approved', approveQuery(id, actor.name)).then((r) => ({ ok: true as const, id: r.id, status: 'approved' as const }));
   }
 
-  reject(actor: ReviewActor, id: number, body: unknown): Promise<{ ok: true; id: number; status: 'rejected' }> {
+  /** The status is saved first; the mail to the applicant comes after the commit and cannot undo it ("mail" tells what happened to it). */
+  async reject(actor: ReviewActor, id: number, body: unknown): Promise<{ ok: true; id: number; status: 'rejected'; mail: 'sent' | 'no_address' | 'failed' }> {
     if (id <= 0) throw new NotFoundException({ error: 'not_found' });
     const parsed = parseRejectBody(body);
     if (!parsed.ok) throw new BadRequestException({ error: 'reason_required', fields: parsed.fields });
-    return this.review(actor, id, 'rejected', rejectQuery(id, parsed.reason, actor.name));
+    const done = await this.review(actor, id, 'rejected', rejectQuery(id, parsed.reason, actor.name));
+    return { ok: true, id, status: 'rejected', mail: await this.notifyRejected(id, done.applicant, parsed.reason) };
   }
 
-  private async review<S extends ReviewOutcome>(actor: ReviewActor, id: number, status: S, update: Query): Promise<{ ok: true; id: number; status: S }> {
+  private async notifyRejected(id: number, applicant: ApplicantRow | undefined, reason: string): Promise<'sent' | 'no_address' | 'failed'> {
+    const to = applicant ? applicantEmail(applicant) : null;
+    if (!applicant || !to) return 'no_address';
+    try {
+      const base = (process.env.PHP_PUBLIC_SITE_URL || 'https://seoulbeauty.app/').replace(/\/+$/, '');
+      const m = rejectMail(applicant, reason, `${base}/about-apply.php`);
+      const ok = await this.mail.send(to, m.subject, m.html);
+      if (!ok) this.log.warn(`rejection mail not sent: hospital=${id}`);
+      return ok ? 'sent' : 'failed';
+    } catch (e) {
+      this.log.warn(`rejection mail failed: hospital=${id} ${(e as Error).message}`);
+      return 'failed';
+    }
+  }
+
+  private async review<S extends ReviewOutcome>(actor: ReviewActor, id: number, status: S, update: Query): Promise<{ id: number; status: S; applicant: ApplicantRow }> {
     let conn;
     try {
       conn = await this.pool().getConnection();
@@ -63,7 +81,7 @@ export class HospitalsReviewService {
       if (!res || res.affectedRows !== 1) throw new ConflictException({ error: 'already_reviewed' });
       await conn.commit();
       this.log.log(`hospital review: admin=${actor.id} hospital=${id} status=${status}`);
-      return { ok: true, id, status };
+      return { id, status, applicant: row };
     } catch (e) {
       await conn.rollback().catch(() => undefined);
       this.unavailable(e);

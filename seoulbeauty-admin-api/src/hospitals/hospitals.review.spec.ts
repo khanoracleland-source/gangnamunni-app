@@ -5,7 +5,8 @@ import { AdminAuthModule } from '../admin-auth/admin-auth.module';
 import { MeModule } from '../me/me.module';
 import { HospitalsModule } from './hospitals.module';
 import { DB, DB_RW } from '../db/db.module';
-import { parseRejectBody, reviewerName } from './hospitals.review.logic';
+import { AdminMailService } from '../admin-auth/admin-mail.service';
+import { applicantEmail, parseRejectBody, rejectMail, reviewerName } from './hospitals.review.logic';
 
 const SUPER = 'PHPSESSID=super';
 const HOSPITAL = 'PHPSESSID=hospital12';
@@ -27,12 +28,16 @@ describe('admin API: approve / reject a hospital application', () => {
   let failOn: 'connect' | 'lock' | 'update' | null;
   let rwConfigured: boolean;
   let superName: string;
+  let applicantMail: string | null;
+  let mailOk: boolean;
+  const mails: { to: string; subject: string; html: string }[] = [];
+  const mailStub = { send: jest.fn(async (to: string, subject: string, html: string) => { mails.push({ to, subject, html }); return mailOk; }) };
 
   const handler = async (sql: string, values: unknown[] = []): Promise<unknown> => {
-    if (sql.startsWith('SELECT id, status FROM gangnamunni_hospitals')) {
+    if (sql.startsWith('SELECT id, status, name, email, contact_name FROM gangnamunni_hospitals')) {
       if (failOn === 'lock' && failWith) throw failWith;
       const id = values[0] as number;
-      return [statuses[id] === undefined ? [] : [{ id, status: statuses[id] }]];
+      return [statuses[id] === undefined ? [] : [{ id, status: statuses[id], name: '서울병원', email: applicantMail, contact_name: '박담당' }]];
     }
     if (sql.startsWith('UPDATE gangnamunni_hospitals')) {
       if (failOn === 'update' && failWith) throw failWith;
@@ -59,7 +64,7 @@ describe('admin API: approve / reject a hospital application', () => {
 
   async function boot(): Promise<void> {
     @Global() @Module({ providers: [{ provide: DB, useValue: roStub }, { provide: DB_RW, useValue: rwStub }], exports: [DB, DB_RW] }) class TestDbModule {}
-    const mod = await Test.createTestingModule({ imports: [TestDbModule, AdminAuthModule, MeModule, HospitalsModule] }).compile();
+    const mod = await Test.createTestingModule({ imports: [TestDbModule, AdminAuthModule, MeModule, HospitalsModule] }).overrideProvider(AdminMailService).useValue(mailStub).compile();
     app = mod.createNestApplication();
     await app.init();
   }
@@ -89,6 +94,9 @@ describe('admin API: approve / reject a hospital application', () => {
     failOn = null;
     rwConfigured = true;
     superName = '김관리';
+    applicantMail = 'owner@clinic.kr';
+    mailOk = true;
+    mails.length = 0;
     await boot();
   });
   afterEach(async () => { await app.close(); jest.restoreAllMocks(); });
@@ -157,7 +165,8 @@ describe('admin API: approve / reject a hospital application', () => {
       expect(r.status).toBe(200);
       expect(r.body).toEqual({ ok: true, id: 14, status: 'approved' });
       expect(txEvents).toEqual(['BEGIN', 'SELECT id,', 'UPDATE gangnamunni_hospitals', 'COMMIT', 'RELEASE']);
-      expect(rwCalls[0].sql).toBe('SELECT id, status FROM gangnamunni_hospitals WHERE id = ? LIMIT 1 FOR UPDATE');
+      expect(rwCalls[0].sql).toBe('SELECT id, status, name, email, contact_name FROM gangnamunni_hospitals WHERE id = ? LIMIT 1 FOR UPDATE');
+      expect(mails).toHaveLength(0);
       expect(rwCalls[0].values).toEqual([14]);
       expect(updates()).toHaveLength(1);
       const u = updates()[0];
@@ -210,12 +219,45 @@ describe('admin API: approve / reject a hospital application', () => {
     it('pending -> rejected: reason (trimmed) stored in both columns, exact answer', async () => {
       const r = await reject(14, { reason: '  서류 미비  ' });
       expect(r.status).toBe(200);
-      expect(r.body).toEqual({ ok: true, id: 14, status: 'rejected' });
+      expect(r.body).toEqual({ ok: true, id: 14, status: 'rejected', mail: 'sent' });
       expect(txEvents).toEqual(['BEGIN', 'SELECT id,', 'UPDATE gangnamunni_hospitals', 'COMMIT', 'RELEASE']);
       const u = updates()[0];
       expect(u.sql).toContain("SET status = 'rejected', is_active = 0, reject_reason = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = NOW(), updated_at = NOW()");
       expect(u.sql).toContain("WHERE id = ? AND status = 'pending'");
       expect(u.values).toEqual(['서류 미비', '서류 미비', '김관리', 14]);
+    });
+
+    it('the applicant gets the reason by mail after the commit', async () => {
+      const r = await reject(14, { reason: '서류 미비\n<script>x</script>' });
+      expect(r.body.mail).toBe('sent');
+      expect(mails).toHaveLength(1);
+      expect(mails[0].to).toBe('owner@clinic.kr');
+      expect(mails[0].subject).toBe('[서울미녀] 병원 등록 신청 반려 안내');
+      expect(mails[0].html).toContain('서류 미비<br>&lt;script&gt;x&lt;/script&gt;');
+      expect(mails[0].html).not.toContain('<script>');
+      expect(txEvents.indexOf('COMMIT')).toBeGreaterThan(-1);
+    });
+
+    it('mail not delivered -> still rejected, answer says mail: failed', async () => {
+      mailOk = false;
+      const r = await reject(14);
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual({ ok: true, id: 14, status: 'rejected', mail: 'failed' });
+      expect(updates()).toHaveLength(1);
+    });
+
+    it.each([null, '', 'not-an-address', 'a@b'])('applicant address %p -> no mail, answer says no_address', async (addr) => {
+      applicantMail = addr;
+      const r = await reject(14);
+      expect(r.status).toBe(200);
+      expect(r.body.mail).toBe('no_address');
+      expect(mails).toHaveLength(0);
+    });
+
+    it('a rejected request (400 / 409) sends no mail', async () => {
+      await reject(14, { reason: '' });
+      await reject(12);
+      expect(mails).toHaveLength(0);
     });
 
     it('a reason of exactly 1000 characters is fine; SQL text never carries the reason', async () => {
@@ -294,5 +336,19 @@ describe('admin API: approve / reject a hospital application', () => {
       expect(reviewerName('', 'u')).toBe('u');
       expect(reviewerName(null, undefined)).toBe('');
     });
+  });
+});
+
+describe('review mail helpers', () => {
+  it('applicantEmail accepts one clean address only', () => {
+    expect(applicantEmail({ email: ' a@clinic.kr ' })).toBe('a@clinic.kr');
+    for (const bad of ['a@clinic.kr, b@x.kr', 'a b@x.kr', 'a@x', '<a@x.kr>', '', undefined, 5]) expect(applicantEmail({ email: bad })).toBeNull();
+  });
+  it('rejectMail escapes every value', () => {
+    const m = rejectMail({ name: '<b>병원</b>', contact_name: '"담당"' }, 'a&b', 'https://seoulbeauty.app/about-apply.php');
+    expect(m.html).toContain('&lt;b&gt;병원&lt;/b&gt;');
+    expect(m.html).toContain('&quot;담당&quot;');
+    expect(m.html).toContain('a&amp;b');
+    expect(m.html).not.toContain('<b>병원');
   });
 });
