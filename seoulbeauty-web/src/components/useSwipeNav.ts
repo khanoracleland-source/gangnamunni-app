@@ -2,18 +2,21 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-/** Swipe between the four tab pages (and, on /community, between its three inner tabs first), and remember each tab's
-    state for the session: the 병원 filters and the scroll position. Off unless NEXT_PUBLIC_SWIPE_NAV=1. */
+// Swipe between the inner tabs of a page (커뮤니티, 내 예약, MY 커뮤니티 글, 내 후기, 병원 상세), a few back gestures (알림 → 홈,
+// 병원 상세 → 목록, 예약 → 병원), and a session memory of the 병원 filters and each tab page's scroll position.
+// The four tab pages themselves (홈 / 병원 / 커뮤니티 / 마이페이지) do not swipe into each other. Off unless NEXT_PUBLIC_SWIPE_NAV=1.
 /** Sent on window when a swipe happens on a page with its own tabs; the page switches tab and calls preventDefault(), or lets it fall through. */
 export const SWIPE_TAB_EVENT = "sb-swipe-tab";
 export const SWIPE_NAV = process.env.NEXT_PUBLIC_SWIPE_NAV === "1";
 
 const PAGES = ["/", "/hospitals", "/community", "/mypage"] as const;
-/** Pages with inner tabs in the URL (?tab=): swipe goes through them first. `before` / `after` say where the first / last tab leads
-    (a page of PAGES is followed by its neighbour, "" = nowhere). The first tab has no ?tab= in its URL. */
-const INNER: Record<string, { tabs: readonly string[]; keep: string; before: string | null; after: string | null }> = {
-  "/community": { tabs: ["latest", "popular", "review"], keep: "region", before: null, after: null }, // null = the neighbouring tab page
+/** Pages with inner tabs in the URL (?tab=): a swipe goes through them. `before` / `after` say where the first / last tab leads
+    ("" = nowhere). The first tab has no ?tab= in its URL. */
+const INNER: Record<string, { tabs: readonly string[]; keep: string; before: string; after: string }> = {
+  "/community": { tabs: ["latest", "popular", "review"], keep: "region", before: "", after: "" },
   "/mypage/bookings": { tabs: ["active", "completed", "cancelled"], keep: "", before: "/mypage", after: "" },
+  "/mypage/community": { tabs: ["latest", "popular"], keep: "", before: "", after: "" },
+  "/mypage/reviews": { tabs: ["writable", "done"], keep: "", before: "", after: "" },
 };
 /** Pages outside the tab bar that still swipe: swiping right goes here. The tab bar highlights that page's tab as well. */
 const SWIPE_BACK: Record<string, string> = { "/mypage/notifications": "/" };
@@ -130,11 +133,10 @@ export function useSwipeNav(pathname: string) {
 
   // 5) the gesture
   useEffect(() => {
-    const pageIdx = PAGES.indexOf(pathname as (typeof PAGES)[number]);
     const inner = INNER[pathname];
     const back = swipeBack(pathname);
     const ownTabs = pathname === "/booking"; // the page itself decides what a swipe does (SWIPE_TAB_EVENT)
-    if (!SWIPE_NAV || (pageIdx < 0 && !inner && !back && !ownTabs)) return;
+    if (!SWIPE_NAV || (!inner && !back && !ownTabs)) return;
 
     let x0 = 0, y0 = 0, t0 = 0, ok = false, canLeft = false, canRight = false;
     const onStart = (e: TouchEvent) => {
@@ -167,25 +169,19 @@ export function useSwipeNav(pathname: string) {
         return;
       }
 
-      let edge: string | null | undefined; // where the inner tabs lead once they run out
-      if (inner) {
-        const cur = Math.max(inner.tabs.indexOf(tabParam ?? inner.tabs[0]), 0);
-        const nextTab = cur + step;
-        if (nextTab >= 0 && nextTab < inner.tabs.length) {
-          const u = new URLSearchParams();
-          if (nextTab > 0) u.set("tab", inner.tabs[nextTab]);
-          if (inner.keep && sp.get(inner.keep)) u.set(inner.keep, sp.get(inner.keep) as string);
-          const qs = u.toString();
-          router.replace(`${pathname}${qs ? `?${qs}` : ""}`);
-          return;
-        }
-        edge = step > 0 ? inner.after : inner.before;
-        if (edge === "") return;
+      if (!inner) return;
+      const cur = Math.max(inner.tabs.indexOf(tabParam ?? inner.tabs[0]), 0);
+      const nextTab = cur + step;
+      if (nextTab >= 0 && nextTab < inner.tabs.length) {
+        const u = new URLSearchParams();
+        if (nextTab > 0) u.set("tab", inner.tabs[nextTab]);
+        if (inner.keep && sp.get(inner.keep)) u.set(inner.keep, sp.get(inner.keep) as string);
+        const qs = u.toString();
+        router.replace(`${pathname}${qs ? `?${qs}` : ""}`);
+        return;
       }
-      if (edge) { go(edge); return; }
-      const to = pageIdx + step;
-      if (to < 0 || to >= PAGES.length) return;
-      go(PAGES[to]); // /community without ?tab always opens on 최신순; /hospitals reopens with its filters
+      const edge = step > 0 ? inner.after : inner.before;
+      if (edge) go(edge); // the first / last tab: only where the page says so (a parent page), never to a neighbouring tab page
     };
     document.addEventListener("touchstart", onStart, { passive: true });
     document.addEventListener("touchend", onEnd, { passive: true });
