@@ -177,9 +177,9 @@ describe('hospital packages: pure rules', () => {
       expect(packagePriceProblem(52000, 52001)).toBe('price_above_total');
       expect(discountPercent(52000, 45000)).toBe(13.5);
     });
-    it('a treatment without a priced option, or not assigned, is "missing_price"', () => {
+    it('a treatment without a priced option is "missing_price", one the hospital does not have is "invalid_treatment"', () => {
       expect(priceSelection([t(1), t(4)], book).problem).toBe('missing_price');
-      expect(priceSelection([t(1), t(99)], book).problem).toBe('missing_price');
+      expect(priceSelection([t(1), t(99)], book).problem).toBe('invalid_treatment');
     });
     it('a picked key that no longer exists is "invalid_option"', () => {
       expect(priceSelection([t(1, K)], book).problem).toBe('invalid_option');

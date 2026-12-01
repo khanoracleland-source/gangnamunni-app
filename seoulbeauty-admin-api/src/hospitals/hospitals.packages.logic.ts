@@ -231,14 +231,15 @@ export function resolveOption(options: PackageOption[], chosenKey: string | null
 
 // ---- price rules ----
 
-export type PriceProblem = 'missing_price' | 'no_prices' | 'price_above_total' | 'invalid_option';
+export type PriceProblem = 'invalid_treatment' | 'missing_price' | 'no_prices' | 'price_above_total' | 'invalid_option';
 
-/** What the chosen treatments cost in total and the option stored for each (a picked key must exist now: 'invalid_option'; no priced option: 'missing_price'). */
+/** What the chosen treatments cost in total (not an active assignment of the hospital: 'invalid_treatment'; no priced option: 'missing_price'; a picked key that is gone: 'invalid_option'). */
 export function priceSelection(inputs: PackageTreatmentInput[], book: PriceBook): { total: number; problem: PriceProblem | null } {
   let total = 0;
   for (const t of inputs) {
     const options = book.options.get(t.treatmentId) ?? [];
-    if (!book.assigned.has(t.treatmentId) || options.length === 0) return { total: 0, problem: 'missing_price' };
+    if (!book.assigned.has(t.treatmentId)) return { total: 0, problem: 'invalid_treatment' };
+    if (options.length === 0) return { total: 0, problem: 'missing_price' };
     if (t.optionKey && !options.some((o) => o.key === t.optionKey)) return { total: 0, problem: 'invalid_option' };
     total += resolveOption(options, t.optionKey).option!.effectivePrice;
   }
@@ -331,7 +332,7 @@ export const packageMembershipQuery = (hospitalId: number): Query => ({
 
 /** Locks the live package row of this hospital for the rest of the transaction. */
 export const lockPackageQuery = (hospitalId: number, packageId: number): Query => ({
-  sql: 'SELECT id, package_price, original_price, is_active FROM gangnamunni_treatment_packages WHERE id = ? AND hospital_id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE',
+  sql: 'SELECT id, name, description, package_price, original_price, is_active FROM gangnamunni_treatment_packages WHERE id = ? AND hospital_id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE',
   values: [packageId, hospitalId],
 });
 
