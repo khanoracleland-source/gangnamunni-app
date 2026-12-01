@@ -236,6 +236,30 @@ export class HospitalsTreatmentsImagesEnabledGuard implements CanActivate {
   }
 }
 
+/** Treatment packages of a hospital (read). Only works while the treatments switch is on; the exact value "1". */
+export const hospitalsPackagesEnabled = (): boolean => hospitalsTreatmentsEnabled() && process.env.ADMIN_HOSPITALS_PACKAGES === '1';
+
+/** With the packages switch off every /v1/hospitals/:id/packages route answers 404 as if it did not exist. */
+@Injectable()
+export class HospitalsPackagesEnabledGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!adminPanelEnabled() || !hospitalsPackagesEnabled()) throw new NotFoundException({ error: 'not_found' });
+    return true;
+  }
+}
+
+/** Creating, changing and deleting packages. Only works while the packages switch is on; the exact value "1". */
+export const hospitalsPackagesWriteEnabled = (): boolean => hospitalsPackagesEnabled() && process.env.ADMIN_HOSPITALS_PACKAGES_WRITE === '1';
+
+/** With the packages write switch off the write routes answer 404 as if they did not exist. */
+@Injectable()
+export class HospitalsPackagesWriteEnabledGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!adminPanelEnabled() || !hospitalsPackagesWriteEnabled()) throw new NotFoundException({ error: 'not_found' });
+    return true;
+  }
+}
+
 /** Treatment master pages (/v1/treatments*, /v1/treatment-categories*, /v1/treatment-conflicts*, /v1/treatment-settings*); super admin only. Independent of the hospital switches; only the exact value "1" turns it on. */
 export const treatmentsEnabled = (): boolean => process.env.ADMIN_TREATMENTS_ENABLED === '1';
 /** Editing the treatment master (treatments, aliases, categories, conflicts, table mode). Needs the treatment pages on as well; only the exact value "1" turns it on. */
