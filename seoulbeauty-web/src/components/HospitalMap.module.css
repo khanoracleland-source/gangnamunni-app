@@ -1,7 +1,11 @@
 /* design 05-04: 353×153 rounded map under the address row */
 .wrap { margin: 12px 20px 0; }
 .mapBox { position: relative; height: 153px; border-radius: 12px; overflow: hidden; background: #ECE9EA; }
-.map { width: 100%; height: 100%; }
+.map { width: 100%; height: 100%; } /* not pannable (set per provider in HospitalMap.tsx); zoom only: pinch and the buttons below */
+.zoom { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.zoomBtn { width: 36px; height: 36px; border: 0; background: #fff; color: #333; font-size: 20px; line-height: 1; cursor: pointer; }
+.zoomBtn + .zoomBtn { border-top: 1px solid #ECE9EA; }
+.zoomBtn:active { background: #F2EFF0; }
 /* Leaflet tiles must not be shrunk by global img rules */
 .map :global(img.leaflet-tile) { max-width: none !important; width: 256px !important; height: 256px !important; }
 .map :global(.leaflet-pane), .map :global(.leaflet-top), .map :global(.leaflet-bottom) { z-index: 1 !important; }

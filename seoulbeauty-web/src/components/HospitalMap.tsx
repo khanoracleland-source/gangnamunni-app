@@ -33,6 +33,8 @@ type Props = { hospital: Pick<HospitalDetail, "name" | "address" | "latitude" | 
  */
 export default function HospitalMap({ hospital: h }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  // the map cannot be panned (a picture of the place); it only zooms: pinch, and the +/- buttons below call this
+  const zoomBy = useRef<(delta: number) => void>(() => {});
   const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
   const hasCoords = !!(h.latitude && h.longitude);
   const addr = h.address ?? "";
@@ -59,7 +61,9 @@ export default function HospitalMap({ hospital: h }: Props) {
       const draw = (lat: number, lng: number) => {
         if (cancelled) return;
         const center = new k.maps.LatLng(lat, lng);
-        const map = new k.maps.Map(el, { center, level: 3, draggable: true, scrollwheel: false });
+        const map = new k.maps.Map(el, { center, level: 3, draggable: false, scrollwheel: false, disableDoubleClick: true, disableDoubleClickZoom: true });
+        map.setDraggable(false);
+        zoomBy.current = (d) => map.setLevel(Math.min(14, Math.max(1, map.getLevel() - d)), { animate: true }); // a lower Kakao level is closer
         const marker = new k.maps.Marker({ map, position: center });
         if (h.name) new k.maps.InfoWindow({ content: `<div style="padding:5px 10px;font-size:12px;white-space:nowrap;">${h.name.replace(/[<>&]/g, "")}</div>` }).open(map, marker);
         window.setTimeout(() => map.relayout(), 300);
@@ -84,7 +88,8 @@ export default function HospitalMap({ hospital: h }: Props) {
       const draw = (lat: number, lng: number) => {
         if (cancelled) return;
         const p = { lat, lng };
-        const map = new g.maps.Map(el, { center: p, zoom: 16, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+        const map = new g.maps.Map(el, { center: p, zoom: 16, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, zoomControl: false, draggable: false });
+        zoomBy.current = (d) => map.setZoom(map.getZoom() + d);
         const marker = new g.maps.Marker({ map, position: p });
         if (h.name) new g.maps.InfoWindow({ content: `<div style="padding:4px 8px;font-size:12px;white-space:nowrap;">${h.name.replace(/[<>&]/g, "")}</div>` }).open(map, marker);
         done();
@@ -102,7 +107,8 @@ export default function HospitalMap({ hospital: h }: Props) {
       const L = window.L; if (!L) throw new Error("leaflet");
       const draw = (lat: number, lng: number) => {
         if (cancelled) return;
-        const map = L.map(el, { zoomControl: true, scrollWheelZoom: false }).setView([lat, lng], 16);
+        const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, dragging: false, doubleClickZoom: false }).setView([lat, lng], 16);
+        zoomBy.current = (d) => map.setZoom(map.getZoom() + d);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", maxZoom: 19 }).addTo(map);
         const m = L.marker([lat, lng]).addTo(map);
         if (h.name) m.bindPopup(`<b>${h.name.replace(/[<>&]/g, "")}</b>`).openPopup();
@@ -134,8 +140,14 @@ export default function HospitalMap({ hospital: h }: Props) {
   if (!canShow) return null;
   return (
     <div className={styles.wrap}>
-      <div className={styles.mapBox} data-no-swipe>
+      <div className={styles.mapBox}>
         <div ref={box} className={styles.map} aria-label="병원 위치 지도" role="img" />
+        {status === "ok" && (
+          <div className={styles.zoom}>
+            <button type="button" className={styles.zoomBtn} onClick={() => zoomBy.current(1)} aria-label="지도 확대">+</button>
+            <button type="button" className={styles.zoomBtn} onClick={() => zoomBy.current(-1)} aria-label="지도 축소">−</button>
+          </div>
+        )}
         {status === "loading" && <div className={`${styles.overlay} skeleton`} aria-hidden="true" />}
         {status === "error" && <div className={styles.overlay}>지도를 불러오지 못했습니다.</div>}
       </div>
