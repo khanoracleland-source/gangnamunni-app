@@ -3,7 +3,7 @@
 
 import { writeFetch } from "./cache";
 import { BASE_PATH } from "./config";
-import { priceState, type CategoryOption, type DayStatus, type Draft, type TreatmentOption } from "./hospitalApply";
+import { priceState, type BodyPartOption, type CategoryOption, type DayStatus, type Draft, type TreatmentOption } from "./hospitalApply";
 import { WEEKDAYS } from "./hospitals";
 
 type Json = Record<string, unknown>;
@@ -30,6 +30,8 @@ export type ApplyOptions = {
   categories: CategoryOption[];
   treatments: TreatmentOption[];
   units: string[];
+  /** body part groups of the price rows; empty = the built-in list */
+  bodyParts: BodyPartOption[];
   /** The server is in test mode: what is registered is marked as demo data. */
   devMode: boolean;
 };
@@ -48,7 +50,12 @@ export async function fetchApplyOptions(signal?: AbortSignal): Promise<OptionsRe
       .map((t) => ({ id: num(obj(t).id), name: str(obj(t).name), categoryId: num(obj(t).categoryId) }))
       .filter((t) => t.id > 0 && t.name !== "");
     const units = list(d.units).filter((u): u is string => typeof u === "string" && u.trim() !== "");
-    return { ok: true, data: { categories, treatments, units, devMode: d.devMode === true } };
+    const bodyParts = list(d.bodyParts).flatMap((g) => {
+      const o = obj(g);
+      const parts = list(o.parts).filter((x): x is string => typeof x === "string" && x.trim() !== "");
+      return str(o.label).trim() !== "" && parts.length > 0 ? [{ label: str(o.label), parts }] : [];
+    });
+    return { ok: true, data: { categories, treatments, units, bodyParts, devMode: d.devMode === true } };
   } catch {
     return { ok: false, status: 0 };
   }
@@ -114,7 +121,7 @@ export function buildApplyBody(draft: Draft): FormData {
     snsUrl: draft.snsUrl.trim(),
     treatments: draft.treatments.map((t) => ({
       treatmentId: t.id,
-      prices: t.prices.filter((p) => priceState(p) === "complete").map((p) => ({ optionName: p.optionName.trim(), dosageValue: whole(p.dosage), dosageUnit: p.unit.trim(), price: rounded(p.price) })),
+      prices: t.prices.filter((p) => priceState(p) === "complete").map((p) => ({ optionName: p.optionName.trim(), bodyParts: p.bodyParts, dosageValue: whole(p.dosage), dosageUnit: p.unit.trim(), price: rounded(p.price) })),
     })),
     doctors: doctors.map((d) => ({
       name: d.name.trim(),

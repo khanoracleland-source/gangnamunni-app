@@ -409,7 +409,7 @@ export default function HospitalApplyPage() {
             <div className="ha__main">
               {section("basic", <BasicSection draft={draft} set={set} errors={errors} phone={phone} onCheckPhone={() => void runCheckPhone()} />)}
               {section("info", <InfoSection draft={draft} set={set} errors={errors} />)}
-              {section("treat", <TreatmentsSection draft={draft} set={set} errors={errors} setFileError={setFileError} categories={state.options?.categories ?? []} options={state.options?.treatments ?? []} units={state.options?.units ?? []} />)}
+              {section("treat", <TreatmentsSection draft={draft} set={set} errors={errors} setFileError={setFileError} categories={state.options?.categories ?? []} options={state.options?.treatments ?? []} units={state.options?.units ?? []} bodyParts={state.options?.bodyParts ?? []} />)}
               {section("img", <ImagesSection draft={draft} set={set} errors={errors} setFileError={setFileError} />)}
               {section("doc", <DoctorsSection draft={draft} set={set} errors={errors} setFileError={setFileError} />)}
               {section("file", <DocumentsSection draft={draft} set={set} errors={errors} setFileError={setFileError} />)}

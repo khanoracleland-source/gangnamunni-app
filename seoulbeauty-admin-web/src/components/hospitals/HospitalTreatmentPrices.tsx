@@ -112,7 +112,7 @@ function countText(text: string, n: number) {
  * Wide screens: a 480px panel under the button (above it when there is no room). Phones: a sheet from the bottom.
  * Esc and Tab close it; the arrow keys move between boxes.
  */
-function PartPicker({
+export function PartPicker({
   id,
   value,
   invalid,

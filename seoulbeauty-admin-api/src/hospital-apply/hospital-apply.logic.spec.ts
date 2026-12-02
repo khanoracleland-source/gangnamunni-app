@@ -97,9 +97,21 @@ describe('hospital apply: payload', () => {
     });
     expect(v.skippedPriceRows).toBe(4);
     expect(v.treatments[0].prices).toEqual([
-      { optionName: '', dosageValue: 1, dosageUnit: '회', price: 10000 },
-      { optionName: '옵션', dosageValue: 1.01, dosageUnit: 'cc', price: 5000 },
+      { optionName: '', bodyPart: '', dosageValue: 1, dosageUnit: '회', price: 10000 },
+      { optionName: '옵션', bodyPart: '', dosageValue: 1.01, dosageUnit: 'cc', price: 5000 },
     ]);
+  });
+
+  it('price rows: body parts are trimmed, deduplicated and joined', () => {
+    const v = ok({ name: 'a', treatments: [{ treatmentId: 1, prices: [{ optionName: 'x', bodyParts: [' 이마 ', '미간', '이마'], dosageValue: 1, dosageUnit: '회', price: 100 }] }] });
+    expect(v.treatments[0].prices[0].bodyPart).toBe('이마||미간');
+  });
+
+  it('price rows: bad body parts are errors', () => {
+    const row = (parts: unknown) => fails({ name: 'a', treatments: [{ treatmentId: 1, prices: [{ dosageValue: 1, dosageUnit: '회', price: 100, bodyParts: parts }] }] });
+    for (const bad of ['이마', [''], [1], ['a||b'], ['가'.repeat(101)], Array.from({ length: 60 }, (_, i) => `부위${i}`.padEnd(10, '가'))]) {
+      expect(row(bad).field).toBe('treatments');
+    }
   });
 
   it('price rows: wrong types and out of range values are errors, not skipped', () => {

@@ -105,7 +105,7 @@ export const acceptOf = (rule: FileRule): string => rule.exts.map((e) => `.${e}`
 let keySeq = 0;
 export const newKey = (): string => `r${++keySeq}`;
 
-export type PriceRow = { key: string; optionName: string; dosage: string; unit: string; price: string };
+export type PriceRow = { key: string; optionName: string; bodyParts: string[]; dosage: string; unit: string; price: string };
 export type TreatmentDraft = { id: number; prices: PriceRow[]; images: File[] };
 export type DoctorDraft = { key: string; name: string; specialty: string; experience: string; qualification: string; bio: string; photo: File | null };
 
@@ -132,7 +132,7 @@ export type Draft = {
   certMedical: File | null;
 };
 
-export const emptyPrice = (): PriceRow => ({ key: newKey(), optionName: "", dosage: "", unit: "회", price: "" });
+export const emptyPrice = (): PriceRow => ({ key: newKey(), optionName: "", bodyParts: [], dosage: "", unit: "회", price: "" });
 export const emptyDoctor = (): DoctorDraft => ({ key: newKey(), name: "", specialty: "", experience: "", qualification: "", bio: "", photo: null });
 
 export function emptyDraft(): Draft {
@@ -250,6 +250,7 @@ export function applyCounts(draft: Draft): ApplyCounts {
 // ───────── Lists from the server ─────────
 
 export type CategoryOption = { id: number; name: string };
+export type BodyPartOption = { label: string; parts: string[] };
 export type TreatmentOption = { id: number; name: string; categoryId: number };
 
 // ───────── Chosen files ─────────

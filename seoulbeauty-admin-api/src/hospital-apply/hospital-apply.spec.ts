@@ -38,6 +38,7 @@ describe('admin API: hospital apply', () => {
     if (sql.startsWith('SELECT id, name FROM gangnamunni_treatment_categories')) return [[{ id: 1, name: '피부' }, { id: 2, name: '쓰이지 않는 분류' }, { id: 3, name: '성형' }]];
     if (sql.startsWith('SELECT id, name, category_id FROM gangnamunni_treatment_master')) return [[{ id: 10, name: '보톡스', category_id: 1 }, { id: 11, name: '코필러', category_id: 3 }]];
     if (sql.startsWith('SELECT name FROM gangnamunni_treatment_units')) return [[{ name: '회' }, { name: 'cc' }]];
+    if (sql.startsWith('SELECT g.id AS gid')) return [[{ gid: 1, group_name: '상안면부', part_name: '이마' }, { gid: 1, group_name: '상안면부', part_name: '미간' }]];
     if (sql.startsWith('SELECT setting_value FROM gangnamunni_settings')) return [devMode ? [{ setting_value: 'on' }] : []];
     if (sql.startsWith('SELECT id, name, phone FROM gangnamunni_hospitals')) return [[{ id: 3, name: '라온의원', phone: '02-555-1234' }, { id: 4, name: '무전화', phone: '' }]];
     if (sql.startsWith('SELECT id FROM gangnamunni_treatment_master')) return [(values as number[]).filter((id) => id === 10 || id === 11).map((id) => ({ id }))];
@@ -183,6 +184,7 @@ describe('admin API: hospital apply', () => {
       expect(r.body.categories).toEqual([{ id: 1, name: '피부' }, { id: 3, name: '성형' }]);
       expect(r.body.treatments).toEqual([{ id: 10, name: '보톡스', categoryId: 1 }, { id: 11, name: '코필러', categoryId: 3 }]);
       expect(r.body.units).toEqual(['cc', '회']);
+      expect(r.body.bodyParts).toEqual([{ label: '상안면부', parts: ['이마', '미간'] }]);
       expect(r.body.devMode).toBe(true);
       expect(r.body.limits).toEqual({ interiorMax: 10, certMaxMb: 5, imageMaxMb: 5, interiorMaxMb: 10, treatmentImageMaxMb: 10, doctorPhotoMaxMb: 5 });
     });
@@ -231,7 +233,7 @@ describe('admin API: hospital apply', () => {
       const r = await post(
         {
           name: '전체 병원', phone: '0212345678', email: 'a@b.co', lat: 37.5, lng: 127.02, businessHours: { 월: '10:00~19:00' },
-          treatments: [{ treatmentId: 10, prices: [{ optionName: 'A', dosageValue: 1, dosageUnit: '회', price: 10000 }, { optionName: 'B', dosageValue: 0, dosageUnit: '회', price: 5 }] }, { treatmentId: 11 }],
+          treatments: [{ treatmentId: 10, prices: [{ optionName: 'A', bodyParts: ['이마', '미간'], dosageValue: 1, dosageUnit: '회', price: 10000 }, { optionName: 'B', dosageValue: 0, dosageUnit: '회', price: 5 }] }, { treatmentId: 11 }],
           doctors: [{ name: '' }, { name: '김의사', specialty: '피부', experienceYears: 5 }],
         },
         [
@@ -272,6 +274,8 @@ describe('admin API: hospital apply', () => {
       const imageRow = writes().find((c) => c.sql.startsWith('INSERT INTO gangnamunni_hospital_treatment_images'))!;
       expect(imageRow.values.slice(0, 3)).toEqual([701, 321, 10]);
       expect(imageRow.values.slice(-2)).toEqual(['pending', 'hospital']);
+      const priceRow = writes().find((c) => c.sql.startsWith('INSERT INTO gangnamunni_hospital_treatment_prices'))!;
+      expect(priceRow.values).toContain('이마||미간');
       noLeftovers();
     });
 

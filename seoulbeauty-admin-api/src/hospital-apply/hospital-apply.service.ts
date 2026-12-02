@@ -5,7 +5,7 @@ import { DB, Db, DB_RW, RwDb, RwDbProvider } from '../db/db.module';
 import { buildDoctorPhotoPath, insertDoctorQuery, updateDoctorPhotoQuery } from '../hospitals/hospitals.doctors.logic';
 import { ImageKind, insertImageQuery } from '../hospitals/hospitals.images.logic';
 import { num, Query, str } from '../hospitals/hospitals.logic';
-import { activeMasterQuery, buildUnits, insertAssignmentQuery, insertPriceQuery, unitsQuery } from '../hospitals/hospitals.treatments.logic';
+import { activeMasterQuery, bodyPartsQuery, buildBodyParts, buildUnits, insertAssignmentQuery, insertPriceQuery, unitsQuery } from '../hospitals/hospitals.treatments.logic';
 import { buildTreatmentImagePath, insertImageQuery as insertTreatmentImageQuery, TreatmentImageKind } from '../hospitals/hospitals.treatments.images.logic';
 import { FS_UNAVAILABLE, readHead, resolveUploadRoot, rethrowIfWriteUnavailable } from '../hospitals/hospitals.upload.shared';
 import { phoneNormalize } from '../hospitals/hospitals.write.logic';
@@ -69,12 +69,20 @@ export class HospitalApplyService {
       // the unit table is optional: the standard list is used without it
       this.log.warn(`units unreadable: ${(e as { code?: string })?.code || (e as Error)?.message}`);
     }
+    let bodyParts: ReturnType<typeof buildBodyParts> = [];
+    try {
+      bodyParts = buildBodyParts(await this.roRun(bodyPartsQuery()));
+    } catch (e) {
+      // the body part tables are optional: the form falls back to its built-in list
+      this.log.warn(`body parts unreadable: ${(e as { code?: string })?.code || (e as Error)?.message}`);
+    }
     const items = treatments.map((r) => ({ id: num(r.id), name: str(r.name), categoryId: num(r.category_id) }));
     const used = new Set(items.map((t) => t.categoryId));
     return {
       categories: cats.map((r) => ({ id: num(r.id), name: str(r.name) })).filter((c) => used.has(c.id)),
       treatments: items,
       units: buildUnits(unitRows),
+      bodyParts,
       devMode,
       limits: LIMITS,
     };
@@ -230,7 +238,7 @@ export class HospitalApplyService {
           if (htId <= 0) throw new Error('assignment row has no id');
           for (let i = 0; i < t.prices.length; i += 1) {
             const p = t.prices[i];
-            await exec(insertPriceQuery(htId, { optionName: p.optionName, bodyPart: '', dosageValue: p.dosageValue, dosageUnit: p.dosageUnit, regularPrice: 0, price: p.price, isRepresentative: false }, i));
+            await exec(insertPriceQuery(htId, { optionName: p.optionName, bodyPart: p.bodyPart, dosageValue: p.dosageValue, dosageUnit: p.dosageUnit, regularPrice: 0, price: p.price, isRepresentative: false }, i));
           }
           const images = accepted.get(`treatmentImages_${t.treatmentId}`) ?? [];
           for (let i = 0; i < images.length; i += 1) {

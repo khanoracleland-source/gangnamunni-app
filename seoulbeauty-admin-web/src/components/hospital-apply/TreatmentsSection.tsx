@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Icon from "../Icon";
+import { PartPicker } from "../hospitals/HospitalTreatmentPrices";
 import { Thumb, useErrorText } from "./fields";
 import {
   FILE_RULES,
@@ -9,6 +10,7 @@ import {
   emptyPrice,
   priceState,
   sortFiles,
+  type BodyPartOption,
   type CategoryOption,
   type Draft,
   type Errors,
@@ -18,6 +20,7 @@ import {
   type TreatmentOption,
 } from "@/lib/hospitalApply";
 import { formatNumber } from "@/lib/format";
+import { groupsFromServer } from "@/lib/hospitalTreatmentPrices";
 import { useT } from "@/lib/locale";
 
 type Props = {
@@ -28,10 +31,11 @@ type Props = {
   categories: CategoryOption[];
   options: TreatmentOption[];
   units: readonly string[];
+  bodyParts: readonly BodyPartOption[];
 };
 
 /** 시술·가격: pick treatments from the master list, then give each its price options and detail images. All optional. */
-export default function TreatmentsSection({ draft, set, errors, setFileError, categories, options, units }: Props) {
+export default function TreatmentsSection({ draft, set, errors, setFileError, categories, options, units, bodyParts }: Props) {
   const t = useT();
   const [cat, setCat] = useState<number | "all">("all");
   const [query, setQuery] = useState("");
@@ -114,6 +118,7 @@ export default function TreatmentsSection({ draft, set, errors, setFileError, ca
             treatment={tr}
             name={option?.name ?? `#${tr.id}`}
             units={units}
+            bodyParts={bodyParts}
             error={errors[`file:treat:${tr.id}`]}
             onChange={(patch) => patchTreatment(tr.id, patch)}
             onRemove={() => toggle(tr.id)}
@@ -129,6 +134,7 @@ function TreatmentEditor({
   treatment,
   name,
   units,
+  bodyParts,
   error,
   onChange,
   onRemove,
@@ -137,6 +143,7 @@ function TreatmentEditor({
   treatment: TreatmentDraft;
   name: string;
   units: readonly string[];
+  bodyParts: readonly BodyPartOption[];
   error: FieldError | undefined;
   onChange: (patch: Partial<TreatmentDraft>) => void;
   onRemove: () => void;
@@ -145,6 +152,7 @@ function TreatmentEditor({
   const t = useT();
   const text = useErrorText();
   const id = treatment.id;
+  const partGroups = useMemo(() => groupsFromServer(bodyParts), [bodyParts]);
   const errorKey = `file:treat:${id}`;
 
   const setRow = (key: string, patch: Partial<PriceRow>) => onChange({ prices: treatment.prices.map((p) => (p.key === key ? { ...p, ...patch } : p)) });
@@ -175,6 +183,7 @@ function TreatmentEditor({
       <p className="ha-sublabel">{t("hap.t.price")}</p>
       <div className="ha-phead" aria-hidden="true">
         <span>{t("hap.t.optName")}</span>
+        <span>{t("hap.t.parts")}</span>
         <span>{t("hap.t.dosage")}</span>
         <span>{t("hap.t.unit")}</span>
         <span>{t("hap.t.amount")}</span>
@@ -188,6 +197,10 @@ function TreatmentEditor({
             <div className="ha-pf ha-pf--name">
               <label className="ha-pf__l" htmlFor={`${base}-n`}>{t("hap.t.optName")}</label>
               <input id={`${base}-n`} className="input" type="text" maxLength={100} placeholder={t("hap.t.optNamePh")} value={row.optionName} onChange={(e) => setRow(row.key, { optionName: e.target.value })} />
+            </div>
+            <div className="ha-pf ha-pf--parts">
+              <label className="ha-pf__l" htmlFor={`${base}-b`}>{t("hap.t.parts")}</label>
+              <PartPicker id={`${base}-b`} value={row.bodyParts} invalid={false} disabled={false} groups={partGroups} onChange={(next) => setRow(row.key, { bodyParts: next })} />
             </div>
             <div className="ha-pf">
               <label className="ha-pf__l" htmlFor={`${base}-d`}>{t("hap.t.dosage")}</label>

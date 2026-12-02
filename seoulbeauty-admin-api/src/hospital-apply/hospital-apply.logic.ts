@@ -4,7 +4,7 @@ import { DOCTOR_ADD_LIMIT, MAX_NAME, MAX_SPECIALTY, MAX_TEXT, parseExperience } 
 import { checkDocument, DocKind } from '../hospitals/hospitals.documents.logic';
 import { checkImage, ImageKind, ImageRuleField } from '../hospitals/hospitals.images.logic';
 import { Query } from '../hospitals/hospitals.logic';
-import { MAX_DOSAGE, MAX_OPTION_NAME, MAX_PRICE, MAX_UNIT, TREATMENT_ASSIGN_LIMIT } from '../hospitals/hospitals.treatments.logic';
+import { BODY_PART_SEPARATOR, MAX_BODY_PART, MAX_BODY_PARTS_JOINED, MAX_DOSAGE, MAX_OPTION_NAME, MAX_PRICE, MAX_UNIT, TREATMENT_ASSIGN_LIMIT } from '../hospitals/hospitals.treatments.logic';
 import { checkTreatmentImage } from '../hospitals/hospitals.treatments.images.logic';
 import { phoneFormat } from '../hospitals/hospitals.write.logic';
 
@@ -83,6 +83,8 @@ export function normalizeBusinessHours(raw: unknown, today: string = todayKst())
 
 export interface PriceInput {
   optionName: string;
+  /** chosen body parts joined by BODY_PART_SEPARATOR ('' = none) */
+  bodyPart: string;
   dosageValue: number;
   dosageUnit: string;
   price: number;
@@ -145,13 +147,24 @@ function parsePrices(raw: unknown, ti: number): Parsed<{ rows: PriceInput[]; ski
     if (optionName === undefined || chars(optionName) > MAX_OPTION_NAME) return bad('treatments', ti);
     const unit = text(r.dosageUnit);
     if (unit === undefined || chars(unit) > MAX_UNIT) return bad('treatments', ti);
+    const parts: string[] = [];
+    if (r.bodyParts !== undefined && r.bodyParts !== null) {
+      if (!Array.isArray(r.bodyParts)) return bad('treatments', ti);
+      for (const p of r.bodyParts) {
+        const part = typeof p === 'string' ? p.trim() : '';
+        if (part === '' || chars(part) > MAX_BODY_PART || part.includes(BODY_PART_SEPARATOR)) return bad('treatments', ti);
+        if (!parts.includes(part)) parts.push(part);
+      }
+    }
+    const bodyPart = parts.join(BODY_PART_SEPARATOR);
+    if (chars(bodyPart) > MAX_BODY_PARTS_JOINED) return bad('treatments', ti);
     const dosage = typeof r.dosageValue === 'number' && Number.isFinite(r.dosageValue) ? r.dosageValue : 0;
     const price = typeof r.price === 'number' && Number.isFinite(r.price) ? r.price : 0;
     if (r.dosageValue !== undefined && r.dosageValue !== null && r.dosageValue !== '' && typeof r.dosageValue !== 'number') return bad('treatments', ti);
     if (r.price !== undefined && r.price !== null && r.price !== '' && typeof r.price !== 'number') return bad('treatments', ti);
     if (dosage > MAX_DOSAGE || price > MAX_PRICE || (price > 0 && !Number.isInteger(price))) return bad('treatments', ti);
     const dosageValue = Math.round(dosage * 100) / 100;
-    if (dosageValue > 0 && unit !== '' && price > 0) rows.push({ optionName, dosageValue, dosageUnit: unit, price });
+    if (dosageValue > 0 && unit !== '' && price > 0) rows.push({ optionName, bodyPart, dosageValue, dosageUnit: unit, price });
     else skipped += 1;
   }
   return { ok: true, value: { rows, skipped } };
