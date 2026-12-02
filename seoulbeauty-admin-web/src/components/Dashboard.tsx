@@ -10,7 +10,7 @@ import Icon from "./Icon";
 import Metric, { type MetricId } from "./Metric";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "./StateScreens";
 import { fetchMe, fetchSummary, type Admin, type DashboardSummary, type Features } from "@/lib/api";
-import { PHP_ADMIN_URL, REFRESH_INTERVAL_MS, loginUrl } from "@/lib/config";
+import { REFRESH_INTERVAL_MS, loginUrl } from "@/lib/config";
 import { formatClock, formatNumber, formatPercent, percentOf } from "@/lib/format";
 import { dayBefore, todayIso } from "@/lib/bookings";
 import type { MessageKey } from "@/lib/i18n";
@@ -186,7 +186,6 @@ function Shortcuts({ features, pending }: { features: Features; pending: number 
     items.push({ key: "pending", href: "/hospitals?pending=1", icon: "clock", name: "quick.pending", hint: "quick.pendingHint", count: pending });
   }
   if (features.archive) items.push({ key: "archive", href: "/hospital-archive", icon: "collection", name: "quick.archive", hint: "quick.archiveHint" });
-  items.push({ key: "legacy", href: PHP_ADMIN_URL, external: true, icon: "gear", name: "quick.legacy", hint: "quick.legacyHint" });
   return (
     <Section id="sec-quick" title={t("sec.quick")} desc={t("sec.quick.desc")}>
       <ul className="quick">

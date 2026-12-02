@@ -9,7 +9,7 @@ import LangSelect from "./LangSelect";
 import { fetchArchiveList, type Admin, type Features } from "@/lib/api";
 import { ARCHIVE_DUE_EVENT } from "@/lib/archive";
 import { signOutAndLeave } from "@/lib/auth";
-import { BASE_PATH, NEST_LOGIN_ON, PHP_LEGACY_URL, PHP_LOGOUT_URL } from "@/lib/config";
+import { BASE_PATH, NEST_LOGIN_ON, PHP_LOGOUT_URL } from "@/lib/config";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/locale";
 import { buildMenu, FAVORITES_GROUP_KEY, withFavorites, homeRoute, isActiveRoute, type MenuItem } from "@/lib/menu";
@@ -245,10 +245,6 @@ function AdminFrame({ children }: { children: ReactNode }) {
           {admin ? <span className="who" title={displayName ? `${t("top.signedIn")}: ${displayName}` : t("top.signedIn")}>{roleLabel}</span> : null}
           <AlertBell enabled={admin !== null && features?.alerts === true} />
           <LangSelect />
-          <a className="ibtn top-legacy" href={PHP_LEGACY_URL} title={t("top.legacyTitle")} aria-label={t("top.legacyTitle")}>
-            <Icon name="external" />
-            <span>{t("top.legacy")}</span>
-          </a>
           <button
             type="button"
             className="ibtn"
@@ -277,10 +273,6 @@ function AdminFrame({ children }: { children: ReactNode }) {
               {displayName ? <span>{roleLabel}</span> : null}
             </p>
           ) : null}
-          <a className={scope === "own" || !admin ? "legacy-link legacy-link--always" : "legacy-link"} href={PHP_LEGACY_URL}>
-            <Icon name="external" />
-            <span>{t("state.legacy")}</span>
-          </a>
           {menu.map((group, index) => {
             if (group.key === FAVORITES_GROUP_KEY) {
               return (
@@ -314,7 +306,6 @@ function AdminFrame({ children }: { children: ReactNode }) {
               </details>
             );
           })}
-          {admin ? <p className="legend">{scope === "own" ? t("menu.legendOwn") : t("menu.legend")}</p> : null}
         </nav>
         {drawerOpen ? <div className="drawer-scrim" onClick={() => setDrawerOpen(false)} aria-hidden="true" /> : null}
 
