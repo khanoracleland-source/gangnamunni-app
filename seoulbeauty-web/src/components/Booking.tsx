@@ -10,6 +10,7 @@ import { BASE_PATH } from "@/lib/phpLink";
 import BottomSheet, { type BottomSheetHandle } from "./BottomSheet";
 import LoginPrompt from "./LoginPrompt";
 import { SWIPE_TAB_EVENT } from "./useSwipeNav";
+import { trackEvent } from "@/lib/analytics";
 import styles from "./Booking.module.css";
 
 export interface BookingParams {
@@ -215,6 +216,7 @@ function BookingForm({ ctx, p, title, back, leave, change }: { ctx: BookingConte
     setBusy(true); setConfirmErr("");
     try {
       await api.bookingCreate(request());
+      trackEvent("booking_created");
       void qc.invalidateQueries({ queryKey: ["mypage"] });
       setStage("success");
     } catch (e) {

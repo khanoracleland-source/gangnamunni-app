@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { useMe } from "@/lib/me";
+import { trackEvent } from "@/lib/analytics";
 import styles from "./EmailLogin.module.css";
 
 /** 02-03 / 02-04: e-mail sign-in. The session is created by PHP through the Nest bridge. */
@@ -33,6 +34,7 @@ export default function EmailLogin() {
     sending.current = true; setBusy(true); setError("");
     try {
       const r = await api.login({ email: email.trim(), password, remember: false, url });
+      trackEvent("login", { method: "email" });
       window.location.assign(r.redirect || "/next"); // full load: every page must see the new PHP session cookie
       return;
     } catch (err) {

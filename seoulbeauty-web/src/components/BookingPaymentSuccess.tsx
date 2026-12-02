@@ -1,14 +1,25 @@
 "use client";
 import Loading from "./Loading";
 import Link from "next/link";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, qk } from "@/lib/api";
+import { trackEvent } from "@/lib/analytics";
 import LoginPrompt from "./LoginPrompt";
 import styles from "./BookingPayment.module.css";
 
 /** booking_payment_success.php: the state of the order after a payment or a "결제 없이 계속하기". */
+/** once per order and browser session (a refresh of the result page does not count the payment again) */
+function firstReport(id: number): boolean {
+  const k = `sb-paid-${id}`;
+  try { if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, "1"); } catch { /* storage blocked: count it */ }
+  return true;
+}
 export default function BookingPaymentSuccess({ id }: { id: number }) {
   const { data, error, refetch } = useQuery({ queryKey: qk.bookingPaymentSuccess(id), queryFn: () => api.bookingPaymentSuccess(id), staleTime: 0, gcTime: 0, retry: false });
+  const paid = data?.paidFinal === true;
+  // no amount, no ids of the member
+  useEffect(() => { if (paid && firstReport(id)) trackEvent("payment_success"); }, [paid, id]);
   const loggedOut = error instanceof ApiError && error.status === 401;
   const missing = error instanceof ApiError && error.status === 404;
   return (

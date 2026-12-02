@@ -10,6 +10,7 @@ import { meKey, useMe } from "@/lib/me";
 import { countSpaNav } from "@/lib/nav";
 import { PUSH_TOKEN_EVENT, currentPushToken, forgetPushRegistration, installPushTokenSink, requestPushToken, syncPushToken } from "@/lib/pushToken";
 import { ToastProvider } from "@/components/Toast";
+import AnalyticsBridge from "@/components/AnalyticsBridge";
 import { CACHE_BUSTER, CACHE_MAX_AGE, createIdbPersister, isMemberQuery, restorePrivate, shouldPersist } from "@/lib/persist";
 
 /**
@@ -198,6 +199,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     >
       <CacheGuard clearDisk={clearDisk} />
       <PushTokenBridge />
+      <Suspense fallback={null}><AnalyticsBridge /></Suspense>
       <WarmUp />
       <Suspense fallback={null}>
         <PageChangeNotifier />
