@@ -141,7 +141,7 @@ function Row({ s, prev, isBig }: { s: FunnelStep; prev: FunnelStep | null; isBig
       <td className="r" data-l={t("sf.col.drop")}>
         {prev ? (
           <>
-            {isBig ? <><span className="sf-loss">−{s.dropFromPrev.toFixed(1)}%</span> <span className="sf-pill">{t("sf.biggest")}</span></> : <>−{s.dropFromPrev.toFixed(1)}%</>}
+            {isBig ? <><span className="sf-loss">−{s.dropFromPrev.toFixed(1)}%</span> <span className="sf-pill">{t("sf.biggest")}</span></> : s.dropFromPrev > 0 ? <>−{s.dropFromPrev.toFixed(1)}%</> : <>0%</>}
             <br /><span className="sf-sub">{t("sf.people", { n: formatNumber(lost) })}</span>
           </>
         ) : "—"}
