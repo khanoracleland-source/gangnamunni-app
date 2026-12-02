@@ -7,6 +7,7 @@ import { meKey, useMe } from "@/lib/me";
 import { BASE_PATH } from "@/lib/phpLink";
 import BottomSheet, { type BottomSheetHandle } from "./BottomSheet";
 import { trackEvent } from "@/lib/analytics";
+import { logSignupStep } from "@/lib/signupFunnel";
 import styles from "./Register.module.css";
 
 const PW_RE = /^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])[\x21-\x7E]{9,20}$/;
@@ -35,13 +36,21 @@ export default function Register() {
   const [error, setError] = useState("");
   const sending = useRef(false);
   const sheetRef = useRef<BottomSheetHandle>(null);
-  const set = <K extends keyof typeof f>(k: K, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const codeLogged = useRef(false);
+  const set = <K extends keyof typeof f>(k: K, v: string) => {
+    if (k === "code" && v.length === 6 && !codeLogged.current) { codeLogged.current = true; logSignupStep("code_entered"); }
+    setF((p) => ({ ...p, [k]: v }));
+  };
+
+  const entered = useRef(false);
+  useEffect(() => { if (!entered.current) { entered.current = true; logSignupStep("page_enter"); } }, []);
 
   useEffect(() => { if (me.data?.loggedIn && !sending.current) router.replace("/"); }, [me.data, router]);
 
   const sendCode = async () => {
     if (codeBusy) return;
     if (!EMAIL_RE.test(f.email.trim())) { setCodeMsg({ ok: false, text: "올바른 이메일 주소를 입력해주세요." }); return; }
+    logSignupStep("code_send");
     setCodeBusy(true); setCodeMsg(null);
     try { const r = await api.registerCode(f.email.trim()); setSent(true); setCodeMsg({ ok: true, text: r.message }); }
     catch (e) { setCodeMsg({ ok: false, text: errText(e, "인증코드 발송에 실패했습니다. 잠시 후 다시 시도해주세요.") }); }
@@ -62,6 +71,7 @@ export default function Register() {
         email: f.email.trim(), code: f.code.trim(), password: f.password, password2: f.password2,
         agreeAge14: agree.age, agreeTerms: agree.terms, agreePrivacy: agree.privacy, agreeMarketing: agree.marketing,
       });
+      logSignupStep("account_created");
       if (r.loggedIn) {
         trackEvent("signup_complete", { method: "email" });
         await qc.invalidateQueries({ queryKey: meKey });
@@ -88,7 +98,7 @@ export default function Register() {
         </button>
       </div>
       <h1 className={styles.title}>먼저 이메일을 입력해주세요</h1>
-      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); if (ready) setSheet(true); }}>
+      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); if (ready) { logSignupStep("submit_click"); setSheet(true); } }}>
         {error && <div className={styles.err} role="alert">{error}</div>}
 
         <div className={styles.group}>
