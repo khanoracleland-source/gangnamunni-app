@@ -19,7 +19,27 @@ const GA_ID = /^G-[A-Z0-9]{4,20}$/.test(process.env.NEXT_PUBLIC_GA4_ID ?? "") ? 
 const AMP_KEY = /^[a-f0-9]{32}$/i.test(process.env.NEXT_PUBLIC_AMPLITUDE_KEY ?? "") ? (process.env.NEXT_PUBLIC_AMPLITUDE_KEY as string) : "";
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "/next";
 
-export type AnalyticsEvent = "login" | "sign_up" | "booking_created" | "payment_success";
+/**
+ * Funnel events of the onboarding flow (sign-up → first price comparison → first booking confirmation).
+ * One place for the names and the parameters each event may carry; callers are type-checked against it.
+ */
+export type SignupMethod = "kakao" | "google" | "apple" | "email";
+type EventParams = {
+  login: { method: SignupMethod };
+  signup_method_click: { method: SignupMethod };
+  signup_step: { method: SignupMethod; step: "email" | "code" | "password" | "terms" | "profile" };
+  signup_complete: { method: SignupMethod };
+  home_view: Record<string, never>;
+  category_click: { category_id: number };
+  procedure_list_view: { hospital_id: number };
+  hospital_view: { hospital_id: number };
+  booking_start: { hospital_id: number };
+  booking_request: Record<string, never>;
+  payment_start: Record<string, never>;
+  payment_complete: Record<string, never>;
+  booking_confirmed: Record<string, never>;
+};
+export type AnalyticsEvent = keyof EventParams;
 type Params = Record<string, string | number | boolean>;
 type AmpSdk = typeof import("@amplitude/analytics-browser");
 
@@ -96,11 +116,25 @@ export function trackPage(path: string): void {
   } catch { /* ignore */ }
 }
 
-export function trackEvent(name: AnalyticsEvent, params?: Params): void {
-  if (!started) return;
-  const p = clean(params);
+const METHOD_KEY = "sb-signup-method";
+const METHODS: readonly string[] = ["kakao", "google", "apple", "email"];
+
+/** The sign-up method picked on the sign-in screen. Social sign-in leaves the page and comes back, so it is kept for the completion event. */
+export function signupMethod(): SignupMethod | undefined {
   try {
-    // beacon: login / sign_up are followed at once by a full page load
+    const m = sessionStorage.getItem(METHOD_KEY);
+    return m && METHODS.includes(m) ? (m as SignupMethod) : undefined;
+  } catch { return undefined; }
+}
+
+export function trackEvent<E extends AnalyticsEvent>(name: E, params?: EventParams[E]): void {
+  if (!started) return;
+  if (name === "signup_method_click") {
+    try { sessionStorage.setItem(METHOD_KEY, String((params as Params | undefined)?.method ?? "")); } catch { /* ignore */ }
+  }
+  const p = clean(params as Params | undefined);
+  try {
+    // beacon: login / signup_complete are followed at once by a full page load
     if (GA_ID) window.gtag?.("event", name, { ...loc(), ...p, transport_type: "beacon" });
     if (amp) void amp.then((s) => s?.track(name, p));
   } catch { /* ignore */ }
@@ -125,4 +159,15 @@ export async function identifyMember(uid: string): Promise<void> {
     if (GA_ID) window.gtag?.("set", { user_id: h ?? undefined });
     if (amp) void amp.then((s) => { if (!s) return; if (h) s.setUserId(h); else if (!signedOutBefore) s.reset(); });
   } catch { /* ignore */ }
+}
+
+/** Once per browser session for `key` (a result page that can be reloaded must not count twice). Nothing is marked while analytics is off. */
+export function trackOnce<E extends AnalyticsEvent>(key: string, name: E, params?: EventParams[E]): void {
+  if (!started) return;
+  try {
+    const k = `sb-once-${key}`;
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, "1");
+  } catch { /* storage blocked: count it */ }
+  trackEvent(name, params);
 }

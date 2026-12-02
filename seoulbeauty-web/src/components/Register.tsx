@@ -63,7 +63,7 @@ export default function Register() {
         agreeAge14: agree.age, agreeTerms: agree.terms, agreePrivacy: agree.privacy, agreeMarketing: agree.marketing,
       });
       if (r.loggedIn) {
-        trackEvent("sign_up", { method: "email" });
+        trackEvent("signup_complete", { method: "email" });
         await qc.invalidateQueries({ queryKey: meKey });
         window.location.replace("/next/register/profile"); // full load: the new PHP session cookie must be used by every page; 이름 / 생년월일 / 휴대폰 come next
       } else {

@@ -216,7 +216,7 @@ function BookingForm({ ctx, p, title, back, leave, change }: { ctx: BookingConte
     setBusy(true); setConfirmErr("");
     try {
       await api.bookingCreate(request());
-      trackEvent("booking_created");
+      trackEvent("booking_request");
       void qc.invalidateQueries({ queryKey: ["mypage"] });
       setStage("success");
     } catch (e) {
