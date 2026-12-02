@@ -55,9 +55,9 @@ INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id
 INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '립플립', 20 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
 INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '입꼬리', 30 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
 INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '거미스마일', 40 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
-INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '사각턱 (턱 근육)', 50 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
-INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '자갈턱', 60 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
-INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '턱끝 (무턱)', 70 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
+INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '턱끝', 50 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
+INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '무턱', 60 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
+INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '자갈턱', 70 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
 INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '이중턱 (턱밑 뱃살)', 80 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
 INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '심부볼 (불독살)', 90 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';
 INSERT IGNORE INTO gangnamunni_body_parts (group_id, name, sort_order) SELECT id, '턱선 (마리오넷 주름, 페이스라인)', 100 FROM gangnamunni_body_part_groups WHERE name = '하안면부 (입술/턱 주변)';

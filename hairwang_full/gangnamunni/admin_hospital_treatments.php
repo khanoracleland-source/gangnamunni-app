@@ -2,13 +2,15 @@
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 
 // Set only by the hospital page's isolated renderer, never by a request parameter.
+/** @var int $ht_panel_hospital_id */
+/** @var bool $ht_panel_edit */
 $ht_panel = isset($ht_panel_hospital_id) && (int)$ht_panel_hospital_id > 0;
 $ht_return_mode = $ht_panel ? ($ht_panel_edit ? 'edit' : 'view') : (string)($_GET['hospital_panel'] ?? '');
 $ht_return_mode = in_array($ht_return_mode, ['edit', 'view'], true) ? $ht_return_mode : '';
 
 $admin_page_title = '병원별 시술 배정';
 $admin_current = 'hospital_treatments';
-
+ 
 require_once __DIR__ . '/../dbconfig.php';
 require_once __DIR__ . '/theme_helper.php';
 require_once __DIR__ . '/includes/treatment_units.php';
@@ -58,7 +60,7 @@ $body_part_groups = [
     ['label' => '얼굴 전체 및 헤어', 'items' => ['얼굴 전체 (풀페이스)', '헤어라인', '두피']],
     ['label' => '상안면부 (눈/이마 주변)', 'items' => ['이마', '미간', '눈가 (눈웃음 주름)', '눈밑 (다크서클, 눈밑 꺼짐)', '애교살', '관자놀이']],
     ['label' => '중안면부 (코/볼/팔자 주변)', 'items' => ['광대', '앞광대', '옆광대', '코 (콧대, 코끝)', '콧볼 (콧볼 축소 등)', '팔자주름', '인중', '나비존']],
-    ['label' => '하안면부 (입술/턱 주변)', 'items' => ['입술 (입술 볼륨)', '립플립', '입꼬리', '거미스마일', '사각턱 (턱 근육)', '자갈턱', '턱끝 (무턱)', '이중턱 (턱밑 뱃살)', '심부볼 (불독살)', '턱선 (마리오넷 주름, 페이스라인)']],
+    ['label' => '하안면부 (입술/턱 주변)', 'items' => ['입술 (입술 볼륨)', '립플립', '입꼬리', '거미스마일', '턱끝', '무턱', '자갈턱', '이중턱 (턱밑 뱃살)', '심부볼 (불독살)', '턱선 (마리오넷 주름, 페이스라인)']],
     ['label' => '바디 (체형 및 레이저 제모 등)', 'items' => ['목 (목주름)', '승모근 (어깨 라인)', '쇄골', '겨드랑이', '팔 (팔뚝)', '복부 (윗배, 아랫배)', '러브핸들 (옆구리)', '등', '허벅지 (안쪽, 바깥쪽)', '종아리 (종아리 알)', '손등 / 발등', '손바닥', '발바닥']],
 ];
 try {
@@ -102,6 +104,7 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrf_token = $_SESSION['csrf_token'];
 
+/** @param string|null $token */
 function verify_csrf_ht($token) {
     return isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token ?? '');
 }
@@ -135,6 +138,11 @@ $can_manage_treatments = $is_super_admin
     || ($is_hospital_account && in_array($treatment_mgmt_mode, ['hospital_only', 'both'], true))
     || (!$is_hospital_account && in_array($treatment_mgmt_mode, ['admin_only', 'both'], true));
 
+/**
+ * @param int|string $hospital_id
+ * @param string $message
+ * @param string $type
+ */
 function ht_redirect($hospital_id, $message, $type = 'success') {
     if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest'
         && in_array($_GET['hospital_panel'] ?? '', ['edit', 'view'], true)) {
@@ -156,12 +164,17 @@ function ht_redirect($hospital_id, $message, $type = 'success') {
     exit;
 }
 
+/**
+ * @param \mysqli_stmt|false|null $stmt
+ * @param string $message
+ */
 function ht_execute_or_throw($stmt, $message) {
     if (!$stmt || !mysqli_stmt_execute($stmt)) {
         throw new RuntimeException($message . ($stmt ? ': ' . mysqli_stmt_error($stmt) : ''));
     }
 }
 
+/** @param mixed $price */
 function ht_price_won($price) {
     return intval($price);
 }
