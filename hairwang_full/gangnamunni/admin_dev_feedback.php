@@ -172,7 +172,7 @@ require_once __DIR__ . '/includes/admin_header.php';
 <?php
 ?>
 <!-- 이미지 확대 모달 -->
-<div class="modal fade" id="imgModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content" style="background:transparent;border:none;"><div class="modal-body text-center p-0"><img id="modalImg" style="max-width:100%;max-height:85vh;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.3);"></div></div></div></div>
+<div class="modal fade" id="imgModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content" style="background:transparent;border:none;"><div class="modal-body text-center p-0 position-relative"><button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-2" style="z-index:2;" data-bs-dismiss="modal" aria-label="닫기"></button><img id="modalImg" style="max-width:100%;max-height:85vh;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.3);"></div></div></div></div>
 <script>function showModal(el){document.getElementById('modalImg').src=el.src;new bootstrap.Modal(document.getElementById('imgModal')).show();}</script>
 <?php
 require_once __DIR__ . '/includes/admin_footer.php';

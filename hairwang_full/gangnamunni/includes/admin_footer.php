@@ -6,6 +6,7 @@ $admin_fast_local = getenv('GANGNAMUNNI_FAST_LOCAL') === '1'
 
 <!-- Bootstrap 5.3 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<?php include __DIR__ . '/admin_modal_static.php'; ?>
 <script>
 window.ADMIN_FAST_LOCAL = <?php echo $admin_fast_local ? 'true' : 'false'; ?>;
 

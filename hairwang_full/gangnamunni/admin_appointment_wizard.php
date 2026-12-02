@@ -654,7 +654,8 @@ require_once __DIR__ . '/includes/admin_header.php';
 <div class="modal fade" id="resultModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-body text-center p-5">
+            <div class="modal-body text-center p-5 position-relative">
+                <button type="button" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" aria-label="닫기"></button>
                 <div id="resultIcon" style="font-size:64px"></div>
                 <h4 id="resultTitle" class="mt-3"></h4>
                 <p id="resultMsg" class="text-muted"></p>

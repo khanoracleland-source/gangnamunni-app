@@ -458,6 +458,7 @@ $charge_products = getCpvChargeProducts();
 
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<?php include __DIR__ . '/includes/admin_modal_static.php'; ?>
 <script>
 // 테마 토글
 (function() {

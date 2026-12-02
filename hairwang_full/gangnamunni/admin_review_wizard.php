@@ -624,7 +624,6 @@ function rwMountFrame(frame, bodyHtml) {
 }
 
 function closeDetail() { document.getElementById('detailModal').classList.remove('show'); }
-document.getElementById('detailModal').addEventListener('click', function(e) { if (e.target === this) closeDetail(); });
 </script>
 
 <?php require_once __DIR__ . '/includes/admin_footer.php'; ?>
