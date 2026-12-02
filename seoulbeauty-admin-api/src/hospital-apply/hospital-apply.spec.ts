@@ -233,7 +233,7 @@ describe('admin API: hospital apply', () => {
       const r = await post(
         {
           name: '전체 병원', phone: '0212345678', email: 'a@b.co', lat: 37.5, lng: 127.02, businessHours: { 월: '10:00~19:00' },
-          treatments: [{ treatmentId: 10, prices: [{ optionName: 'A', bodyParts: ['이마', '미간'], dosageValue: 1, dosageUnit: '회', price: 10000 }, { optionName: 'B', dosageValue: 0, dosageUnit: '회', price: 5 }] }, { treatmentId: 11 }],
+          treatments: [{ treatmentId: 10, prices: [{ optionName: 'A', bodyParts: ['이마', '미간'], dosageValue: 1, regularPrice: 20000, dosageUnit: '회', price: 10000 }, { optionName: 'B', dosageValue: 0, dosageUnit: '회', price: 5 }] }, { treatmentId: 11 }],
           doctors: [{ name: '' }, { name: '김의사', specialty: '피부', experienceYears: 5 }],
         },
         [
@@ -276,6 +276,7 @@ describe('admin API: hospital apply', () => {
       expect(imageRow.values.slice(-2)).toEqual(['pending', 'hospital']);
       const priceRow = writes().find((c) => c.sql.startsWith('INSERT INTO gangnamunni_hospital_treatment_prices'))!;
       expect(priceRow.values).toContain('이마||미간');
+      expect(priceRow.values).toEqual(expect.arrayContaining([20000, 10000]));
       noLeftovers();
     });
 

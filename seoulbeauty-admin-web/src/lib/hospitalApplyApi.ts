@@ -121,7 +121,7 @@ export function buildApplyBody(draft: Draft): FormData {
     snsUrl: draft.snsUrl.trim(),
     treatments: draft.treatments.map((t) => ({
       treatmentId: t.id,
-      prices: t.prices.filter((p) => priceState(p) === "complete").map((p) => ({ optionName: p.optionName.trim(), bodyParts: p.bodyParts, dosageValue: whole(p.dosage), dosageUnit: p.unit.trim(), price: rounded(p.price) })),
+      prices: t.prices.filter((p) => priceState(p) === "complete").map((p) => ({ optionName: p.optionName.trim(), bodyParts: p.bodyParts, regularPrice: p.regular.trim() === "" ? 0 : rounded(p.regular), dosageValue: whole(p.dosage), dosageUnit: p.unit.trim(), price: rounded(p.price) })),
     })),
     doctors: doctors.map((d) => ({
       name: d.name.trim(),

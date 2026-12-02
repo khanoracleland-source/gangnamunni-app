@@ -238,7 +238,7 @@ export class HospitalApplyService {
           if (htId <= 0) throw new Error('assignment row has no id');
           for (let i = 0; i < t.prices.length; i += 1) {
             const p = t.prices[i];
-            await exec(insertPriceQuery(htId, { optionName: p.optionName, bodyPart: p.bodyPart, dosageValue: p.dosageValue, dosageUnit: p.dosageUnit, regularPrice: 0, price: p.price, isRepresentative: false }, i));
+            await exec(insertPriceQuery(htId, { optionName: p.optionName, bodyPart: p.bodyPart, dosageValue: p.dosageValue, dosageUnit: p.dosageUnit, regularPrice: p.regularPrice, price: p.price, isRepresentative: false }, i));
           }
           const images = accepted.get(`treatmentImages_${t.treatmentId}`) ?? [];
           for (let i = 0; i < images.length; i += 1) {

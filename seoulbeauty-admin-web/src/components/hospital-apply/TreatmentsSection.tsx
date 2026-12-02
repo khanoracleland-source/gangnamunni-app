@@ -120,6 +120,7 @@ export default function TreatmentsSection({ draft, set, errors, setFileError, ca
             units={units}
             bodyParts={bodyParts}
             error={errors[`file:treat:${tr.id}`]}
+            errors={errors}
             onChange={(patch) => patchTreatment(tr.id, patch)}
             onRemove={() => toggle(tr.id)}
             setFileError={setFileError}
@@ -136,6 +137,7 @@ function TreatmentEditor({
   units,
   bodyParts,
   error,
+  errors,
   onChange,
   onRemove,
   setFileError,
@@ -145,6 +147,7 @@ function TreatmentEditor({
   units: readonly string[];
   bodyParts: readonly BodyPartOption[];
   error: FieldError | undefined;
+  errors: Errors;
   onChange: (patch: Partial<TreatmentDraft>) => void;
   onRemove: () => void;
   setFileError: (key: string, error: FieldError | null) => void;
@@ -186,12 +189,14 @@ function TreatmentEditor({
         <span>{t("hap.t.parts")}</span>
         <span>{t("hap.t.dosage")}</span>
         <span>{t("hap.t.unit")}</span>
+        <span>{t("hap.t.regular")}</span>
         <span>{t("hap.t.amount")}</span>
         <span />
       </div>
       {treatment.prices.map((row, index) => {
         const partial = priceState(row) === "partial";
         const base = `p-${id}-${index}`;
+        const priceError = errors[`price:${row.key}`];
         return (
           <div className="ha-prow" key={row.key}>
             <div className="ha-pf ha-pf--name">
@@ -215,6 +220,10 @@ function TreatmentEditor({
                 ))}
               </select>
             </div>
+            <div className="ha-pf ha-pf--regular">
+              <label className="ha-pf__l" htmlFor={`${base}-r`}>{t("hap.t.regular")}</label>
+              <input id={`${base}-r`} className="input ha-num" type="number" inputMode="numeric" min="0" step="1" value={row.regular} aria-invalid={priceError ? true : undefined} aria-describedby={priceError ? `${base}-re` : undefined} onChange={(e) => setRow(row.key, { regular: e.target.value })} />
+            </div>
             <div className="ha-pf ha-pf--price">
               <label className="ha-pf__l" htmlFor={`${base}-p`}>{t("hap.t.amount")}</label>
               <input id={`${base}-p`} className="input ha-num" type="number" inputMode="numeric" min="1" step="1" value={row.price} onChange={(e) => setRow(row.key, { price: e.target.value })} />
@@ -222,6 +231,12 @@ function TreatmentEditor({
             <button type="button" className="ibtn ha-pdel" aria-label={t("hap.t.delRow")} onClick={() => removeRow(row.key)} disabled={treatment.prices.length === 1 && priceState(row) === "empty"}>
               <Icon name="trash" size={18} />
             </button>
+            {priceError ? (
+              <p className="ha-err" id={`${base}-re`} role="alert">
+                <Icon name="alert" size={16} />
+                <span>{text(priceError)}</span>
+              </p>
+            ) : null}
             {partial ? (
               <p className="ha-soft" role="status">
                 <Icon name="info" size={16} />

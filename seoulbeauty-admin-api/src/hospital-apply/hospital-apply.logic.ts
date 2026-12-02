@@ -87,6 +87,8 @@ export interface PriceInput {
   bodyPart: string;
   dosageValue: number;
   dosageUnit: string;
+  /** list price; 0 = not given (the sale price is the only price) */
+  regularPrice: number;
   price: number;
 }
 export interface TreatmentInput {
@@ -162,9 +164,16 @@ function parsePrices(raw: unknown, ti: number): Parsed<{ rows: PriceInput[]; ski
     const price = typeof r.price === 'number' && Number.isFinite(r.price) ? r.price : 0;
     if (r.dosageValue !== undefined && r.dosageValue !== null && r.dosageValue !== '' && typeof r.dosageValue !== 'number') return bad('treatments', ti);
     if (r.price !== undefined && r.price !== null && r.price !== '' && typeof r.price !== 'number') return bad('treatments', ti);
+    if (r.regularPrice !== undefined && r.regularPrice !== null && r.regularPrice !== '' && typeof r.regularPrice !== 'number') return bad('treatments', ti);
+    const regularPrice = typeof r.regularPrice === 'number' && Number.isFinite(r.regularPrice) ? r.regularPrice : 0;
+    if (regularPrice < 0 || regularPrice > MAX_PRICE || !Number.isInteger(regularPrice)) return bad('treatments', ti);
     if (dosage > MAX_DOSAGE || price > MAX_PRICE || (price > 0 && !Number.isInteger(price))) return bad('treatments', ti);
     const dosageValue = Math.round(dosage * 100) / 100;
-    if (dosageValue > 0 && unit !== '' && price > 0) rows.push({ optionName, bodyPart, dosageValue, dosageUnit: unit, price });
+    if (dosageValue > 0 && unit !== '' && price > 0) {
+      // the same rule as the price window: a list price below the sale price is refused
+      if (regularPrice > 0 && regularPrice < price) return bad('treatments', ti);
+      rows.push({ optionName, bodyPart, dosageValue, dosageUnit: unit, regularPrice, price });
+    }
     else skipped += 1;
   }
   return { ok: true, value: { rows, skipped } };

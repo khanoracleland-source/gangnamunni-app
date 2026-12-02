@@ -157,7 +157,7 @@ export default function HospitalApplyPage() {
     setDraft((d) => ({ ...d, ...patch }));
     // A field that is being corrected stops showing its old error.
     setFormErrors((prev) => {
-      const keys = Object.keys(patch).filter((k) => k in prev);
+      const keys = Object.keys(prev).filter((k) => k in patch || (k.startsWith("price:") && "treatments" in patch));
       if (keys.length === 0) return prev;
       const next = { ...prev };
       keys.forEach((k) => delete next[k]);

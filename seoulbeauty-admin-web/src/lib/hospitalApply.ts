@@ -105,7 +105,7 @@ export const acceptOf = (rule: FileRule): string => rule.exts.map((e) => `.${e}`
 let keySeq = 0;
 export const newKey = (): string => `r${++keySeq}`;
 
-export type PriceRow = { key: string; optionName: string; bodyParts: string[]; dosage: string; unit: string; price: string };
+export type PriceRow = { key: string; optionName: string; bodyParts: string[]; dosage: string; unit: string; regular: string; price: string };
 export type TreatmentDraft = { id: number; prices: PriceRow[]; images: File[] };
 export type DoctorDraft = { key: string; name: string; specialty: string; experience: string; qualification: string; bio: string; photo: File | null };
 
@@ -132,7 +132,7 @@ export type Draft = {
   certMedical: File | null;
 };
 
-export const emptyPrice = (): PriceRow => ({ key: newKey(), optionName: "", bodyParts: [], dosage: "", unit: "회", price: "" });
+export const emptyPrice = (): PriceRow => ({ key: newKey(), optionName: "", bodyParts: [], dosage: "", unit: "회", regular: "", price: "" });
 export const emptyDoctor = (): DoctorDraft => ({ key: newKey(), name: "", specialty: "", experience: "", qualification: "", bio: "", photo: null });
 
 export function emptyDraft(): Draft {
@@ -161,7 +161,7 @@ export function priceState(row: PriceRow): PriceState {
   const price = Number(row.price);
   const complete = dosage > 0 && row.unit.trim() !== "" && price > 0;
   if (complete) return "complete";
-  return row.optionName.trim() === "" && row.dosage.trim() === "" && row.price.trim() === "" ? "empty" : "partial";
+  return row.optionName.trim() === "" && row.dosage.trim() === "" && row.price.trim() === "" && row.regular.trim() === "" ? "empty" : "partial";
 }
 
 // ───────── Checks ─────────
@@ -186,6 +186,17 @@ export function validateDraft(draft: Draft): Errors {
   if (draft.name.trim() === "") errors.name = { section: "basic", focusId: "f-name", message: { key: "hap.err.name" }, label: "hap.fn.name" };
   if (draft.email.trim() !== "" && !EMAIL.test(draft.email.trim())) errors.email = { section: "basic", focusId: "f-email", message: { key: "hap.err.email" }, label: "hap.fn.email" };
   if (draft.website.trim() !== "" && !URL_START.test(draft.website.trim())) errors.website = { section: "info", focusId: "f-website", message: { key: "hap.err.url" }, label: "hap.fn.website" };
+  // A price row: the list price is a whole number and not below the sale price (the rule of the price window).
+  for (const tr of draft.treatments) {
+    tr.prices.forEach((row, index) => {
+      const regular = row.regular.trim();
+      if (regular === "") return;
+      const value = Number(regular);
+      const price = Number(row.price);
+      const bad = !Number.isInteger(value) || value < 0 || (value > 0 && price > 0 && value < price);
+      if (bad) errors[`price:${row.key}`] = { section: "treat", focusId: `p-${tr.id}-${index}-r`, message: { key: Number.isInteger(value) && value >= 0 ? "hap.err.priceOrder" : "hap.err.priceWhole" }, label: "hap.fn.regular" };
+    });
+  }
   return errors;
 }
 

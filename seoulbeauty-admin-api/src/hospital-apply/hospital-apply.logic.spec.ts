@@ -97,14 +97,22 @@ describe('hospital apply: payload', () => {
     });
     expect(v.skippedPriceRows).toBe(4);
     expect(v.treatments[0].prices).toEqual([
-      { optionName: '', bodyPart: '', dosageValue: 1, dosageUnit: '회', price: 10000 },
-      { optionName: '옵션', bodyPart: '', dosageValue: 1.01, dosageUnit: 'cc', price: 5000 },
+      { optionName: '', bodyPart: '', regularPrice: 0, dosageValue: 1, dosageUnit: '회', price: 10000 },
+      { optionName: '옵션', bodyPart: '', regularPrice: 0, dosageValue: 1.01, dosageUnit: 'cc', price: 5000 },
     ]);
   });
 
   it('price rows: body parts are trimmed, deduplicated and joined', () => {
     const v = ok({ name: 'a', treatments: [{ treatmentId: 1, prices: [{ optionName: 'x', bodyParts: [' 이마 ', '미간', '이마'], dosageValue: 1, dosageUnit: '회', price: 100 }] }] });
     expect(v.treatments[0].prices[0].bodyPart).toBe('이마||미간');
+  });
+
+  it('price rows: the regular price is optional, whole, and not below the sale price', () => {
+    const rows = (r: Record<string, unknown>) => ({ name: 'a', treatments: [{ treatmentId: 1, prices: [{ dosageValue: 1, dosageUnit: '회', price: 100, ...r }] }] });
+    expect(ok(rows({ regularPrice: 150 })).treatments[0].prices[0].regularPrice).toBe(150);
+    expect(ok(rows({ regularPrice: 100 })).treatments[0].prices[0].regularPrice).toBe(100);
+    expect(ok(rows({ regularPrice: '' })).treatments[0].prices[0].regularPrice).toBe(0);
+    for (const bad of [99, -1, 1.5, '150', 3_000_000_000]) expect(fails(rows({ regularPrice: bad })).field).toBe('treatments');
   });
 
   it('price rows: bad body parts are errors', () => {
