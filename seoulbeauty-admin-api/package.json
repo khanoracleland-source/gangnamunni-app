@@ -11,6 +11,7 @@
     "notifications-scheduled": "node --env-file-if-exists=.env dist/notifications-scheduled.cli.js",
     "notifications-cleanup": "node --env-file-if-exists=.env dist/notifications-cleanup.cli.js",
     "points-backfill": "node --env-file-if-exists=.env dist/points-backfill.cli.js",
+    "signup-funnel-cleanup": "node --env-file-if-exists=.env dist/signup-funnel-cleanup.cli.js",
     "auth-cleanup": "node --env-file-if-exists=.env dist/admin-auth-cleanup.cli.js"
   },
   "engines": {

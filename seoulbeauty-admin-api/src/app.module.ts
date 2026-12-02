@@ -23,6 +23,7 @@ import { ModerationModule } from './moderation/moderation.module';
 import { MembersModule } from './members/members.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { MenuFavoritesModule } from './menu-favorites/menu-favorites.module';
+import { SignupFunnelModule } from './signup-funnel/signup-funnel.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { HealthController } from './health/health.controller';
 
@@ -53,6 +54,7 @@ import { HealthController } from './health/health.controller';
     NotificationsModule,
     AlertsModule,
     MenuFavoritesModule,
+    SignupFunnelModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

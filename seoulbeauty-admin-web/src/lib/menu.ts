@@ -128,6 +128,12 @@ const MENU: MenuGroup[] = [
     ],
   },
   {
+    key: "stats_group",
+    label: L("통계", "Statistics"),
+    icon: "chart",
+    items: [{ key: "signup_funnel", label: L("회원가입 단계 이탈", "Sign-up drop-off"), icon: "chart", status: "new", href: "/signup-funnel", superOnly: true }],
+  },
+  {
     key: "payment_group",
     label: L("결제 관리", "Payments"),
     icon: "card",
