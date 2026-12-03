@@ -5,14 +5,17 @@ import Icon from "../Icon";
 import { Notice } from "../hospitals/parts";
 import HospitalCombo from "../payments/HospitalCombo";
 import HistoryDialog from "./HistoryDialog";
+import { InfoIcon, QuickRange, SortTh, StatusPill } from "./parts";
 import TransferDialog from "./TransferDialog";
 import type { ApiResult, Me } from "@/lib/api";
 import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { rangeProblem } from "@/lib/payments";
-import { fetchPending, won, type Dir, type PendingFilter, type PendingList, type PendingRow, type PendingSort } from "@/lib/settlement";
+import { fetchPending, monthRange, won, type Dir, type PendingFilter, type PendingList, type PendingRow, type PendingSort } from "@/lib/settlement";
 
-const SORTS: readonly PendingSort[] = ["unsettled", "name", "last_counted"];
+const SORT_OPTIONS: readonly (readonly [PendingSort, Dir])[] = [
+  ["unsettled", "desc"], ["unsettled", "asc"], ["last_counted", "desc"], ["last_counted", "asc"], ["name", "asc"], ["name", "desc"],
+];
 const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** B (pending): what each hospital is still due (net of the fee less what was transferred). The super admin records transfers here. */
@@ -29,7 +32,7 @@ export default function PendingPanel({ me, onChanged }: { me: Me; onChanged: () 
   const [tick, setTick] = useState(0);
   const [got, setGot] = useState<{ key: string; res: ApiResult<PendingList> } | null>(null);
   // The hospitals of the whole list (no hospital chosen), so the picker keeps its options while one is chosen.
-  const [options, setOptions] = useState<{ id: number; name: string }[]>([]);
+  const [hospitalOptions, setOptions] = useState<{ id: number; name: string }[]>([]);
   const [transfer, setTransfer] = useState<PendingRow | null>(null);
   const [history, setHistory] = useState<PendingRow | null>(null);
 
@@ -60,34 +63,41 @@ export default function PendingPanel({ me, onChanged }: { me: Me; onChanged: () 
   const dirty = hasDates || hospitalId !== 0 || filter !== "balance" || sort !== "unsettled" || dir !== "desc";
   const reset = () => { setFrom(""); setTo(""); setHospitalId(0); setFilter("balance"); setSort("unsettled"); setDir("desc"); };
   const changeSort = (s: PendingSort) => { setSort(s); setDir(s === "name" ? "asc" : "desc"); };
+  const headSort = (s: PendingSort) => { if (sort === s) setDir((d) => (d === "asc" ? "desc" : "asc")); else changeSort(s); };
+  const options = SORT_OPTIONS.filter(([s]) => !(own && s === "name"));
   const totals = data?.totals;
   const cell = (n: number | undefined) => (n === undefined ? "—" : won(n));
+  const sum = (pick: (h: PendingRow) => number) => (data ? data.hospitals.reduce((n, h) => n + pick(h), 0) : 0);
+  const now = new Date();
+  const ranges: [{ from: string; to: string }, { from: string; to: string }] = [monthRange(0, now), monthRange(-1, now)];
+  const money = (n: number | undefined) => <>{cell(n)}<small>{t("st.unit")}</small></>;
 
   return (
-    <section className="pay-list st-pending" aria-busy={loading}>
-      <form className="filters bk-filters" role="search" onSubmit={(e) => e.preventDefault()}>
-        <label className="field"><span className="field__label">{t("st.pending.from")}</span>
+    <section className="st-stack st-pending" aria-busy={loading}>
+      <form className="st-fpanel" role="search" aria-label={t("st.pending.range")} onSubmit={(e) => e.preventDefault()}>
+        <QuickRange from={from} to={to} onPick={(r) => { setFrom(r.from); setTo(r.to); }} labels={[t("st.range.this"), t("st.range.last")]} group={t("st.range.group")} ranges={ranges} />
+        <label className="field st-w-date"><span className="field__label">{t("st.pending.from")}</span>
           <input className="input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
         </label>
-        <label className="field"><span className="field__label">{t("st.pending.to")}</span>
+        <label className="field st-w-date"><span className="field__label">{t("st.pending.to")}</span>
           <input className="input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </label>
-        {!own ? <div className="field field--hosp"><HospitalCombo hospitals={options} value={hospitalId} onChange={setHospitalId} allLabel={t("st.hospital.all")} label={t("st.hospital")} /></div> : null}
+        {!own ? <div className="st-hosp"><HospitalCombo hospitals={hospitalOptions} value={hospitalId} onChange={setHospitalId} allLabel={t("st.hospital.all")} label={t("st.hospital")} /></div> : null}
         <label className="field"><span className="field__label">{t("st.pending.filter")}</span>
           <select className="sel sel--field" value={filter} onChange={(e) => setFilter(e.target.value as PendingFilter)}>
             <option value="balance">{t("st.pending.filter.balance")}</option>
             <option value="all">{t("st.pending.filter.all")}</option>
           </select>
         </label>
-        <label className="field"><span className="field__label">{t("st.held.sort")}</span>
-          <select className="sel sel--field" value={sort} onChange={(e) => changeSort(e.target.value as PendingSort)}>
-            {SORTS.filter((s) => !(own && s === "name")).map((s) => <option key={s} value={s}>{t(`st.pending.sort.${s}` as never)}</option>)}
+        <span className="st-fpanel__sp" />
+        <label className="field st-w-sort"><span className="field__label">{t("st.held.sort")}</span>
+          <select className="sel sel--field" value={`${sort}:${dir}`} onChange={(e) => { const [x, d] = e.target.value.split(":"); setSort(x as PendingSort); setDir(d as Dir); }}>
+            {options.map(([x, d]) => <option key={`${x}:${d}`} value={`${x}:${d}`}>{t(`st.so.pending.${x}.${d}` as never)}</option>)}
           </select>
         </label>
-        <button type="button" className="btn btn--ghost bk-filters__reset" onClick={() => setDir((d) => (d === "asc" ? "desc" : "asc"))}>{t(dir === "asc" ? "st.held.dir.asc" : "st.held.dir.desc")}</button>
-        <button type="button" className="btn btn--ghost bk-filters__reset" disabled={!dirty} onClick={reset}>{t("st.pending.reset")}</button>
+        <button type="button" className="btn btn--ghost" disabled={!dirty} onClick={reset}>{t("st.pending.reset")}</button>
+        <p className="st-fpanel__note"><InfoIcon size={14} />{t("st.pending.rangeHint")}</p>
       </form>
-      {hasDates ? <p className="muted pay-qnote">{t("st.pending.rangeNote")}</p> : null}
       {problem ? <Notice tone="warn" icon="alert">{t("st.pending.rangeProblem")}</Notice> : null}
       {data?.truncated ? <Notice tone="info" icon="info">{t("st.pending.truncated")}</Notice> : null}
 
@@ -96,55 +106,79 @@ export default function PendingPanel({ me, onChanged }: { me: Me; onChanged: () 
       ) : null}
 
       {data ? (
-        <div className={loading ? "bk-busy" : undefined}>
-          <dl className="st-totals">
-            <div><dt>{t("st.pending.total.paid")}</dt><dd>{cell(totals?.paid)}</dd></div>
-            <div><dt>{t("st.pending.total.fee")}</dt><dd>−{cell(totals?.fee)}</dd></div>
-            <div><dt>{t("st.pending.total.net")}</dt><dd>{cell(totals?.net)}</dd></div>
-            <div><dt>{t("st.pending.total.transferred")}</dt><dd>−{cell(totals?.transferred)}</dd></div>
-            <div className="st-totals__due"><dt>{t("st.pending.total.unsettled")}</dt><dd>{cell(totals?.unsettled)}</dd></div>
-          </dl>
-          {totals && totals.unconfirmed > 0 ? <p className="muted pay-qnote">{t("st.pending.unconfirmed", { n: won(totals.unconfirmed) })}</p> : null}
+        <div className={`st-stack${loading ? " bk-busy" : ""}`}>
+          <section aria-labelledby="st-eq-h">
+            <h2 id="st-eq-h" className="sr-only">{t("st.pending.total.unsettled")}</h2>
+            <dl className="st-eq">
+              <div className="st-eq__c"><dt>{t("st.pending.total.paid")}</dt><dd>{money(totals?.paid)}</dd></div>
+              <span className="st-eq__op" aria-hidden="true">−</span>
+              <div className="st-eq__c"><dt>{t("st.pending.total.fee")}</dt><dd>{money(totals?.fee)}</dd></div>
+              <span className="st-eq__op" aria-hidden="true">=</span>
+              <div className="st-eq__c"><dt>{t("st.pending.total.net")}</dt><dd>{money(totals?.net)}</dd></div>
+              <span className="st-eq__op" aria-hidden="true">−</span>
+              <div className="st-eq__c"><dt>{t("st.pending.total.transferred")}</dt><dd>{money(totals?.transferred)}</dd></div>
+              <span className="st-eq__op" aria-hidden="true">=</span>
+              <div className="st-eq__c st-eq__c--key"><dt>{t("st.pending.total.unsettled")}</dt><dd>{money(totals?.unsettled)}</dd></div>
+            </dl>
+            <p className="st-note" style={{ marginTop: 8 }}>{t("st.pending.eqNote")}</p>
+            {hasDates ? <p className="st-note" style={{ marginTop: 4 }}>{t("st.pending.rangeNote")}</p> : null}
+            {totals && totals.unconfirmed > 0 ? <p className="st-note" style={{ marginTop: 4 }}>{t("st.pending.unconfirmed", { n: won(totals.unconfirmed) })}</p> : null}
+          </section>
           {data.hospitals.length === 0 ? (
             <div className="bk-none"><Icon name="search" size={28} /><h2>{t("st.pending.empty.title")}</h2><p>{t("st.pending.empty.body")}</p></div>
           ) : (
             <>
-              <div className="pay-tbl-wrap">
-                <table className="tbl pay-tbl pay-tbl--stage">
-                  <thead>
-                    <tr>
-                      {!own ? <th scope="col">{t("st.pending.col.hospital")}</th> : null}
-                      <th scope="col" className="pay-r">{t("st.pending.col.paid")}</th>
-                      <th scope="col" className="pay-r">{t("st.pending.col.fee")}</th>
-                      <th scope="col" className="pay-r">{t("st.pending.col.net")}</th>
-                      <th scope="col" className="pay-r">{t("st.pending.col.transferred")}</th>
-                      <th scope="col" className="pay-r">{t("st.pending.col.unsettled")}</th>
-                      <th scope="col">{t("st.pending.col.status")}</th>
-                      <th scope="col">{t("st.pending.col.last")}</th>
-                      <th scope="col"><span className="sr-only">{t("pay.rf.col.action")}</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.hospitals.map((h) => (
-                      <tr key={h.hospitalId}>
-                        {!own ? <td><span className="pay-ell" title={h.hospitalName}>{h.hospitalName}</span></td> : null}
-                        <td className="pay-r">{won(h.paid)}</td>
-                        <td className="pay-r">−{won(h.fee)}</td>
-                        <td className="pay-r">{won(h.net)}</td>
-                        <td className="pay-r">−{won(h.transferred)}</td>
-                        <td className="pay-r pay-strong">{won(h.unsettled)}</td>
-                        <td>{t(`st.pending.status.${h.status}` as never)}</td>
-                        <td className="pay-nowrap">{h.lastCountedOn ?? "—"}</td>
-                        <td className="st-actions"><Actions h={h} isSuper={isSuper} onTransfer={setTransfer} onHistory={setHistory} /></td>
+              <div className="st-card pay-tbl-wrap">
+                <div className="st-card__h"><h2>{t("st.stage.pending")}</h2><span className="st-note">{filter === "balance" ? t("st.pending.listNote") : t("st.pending.filter.all")}</span></div>
+                <div className="st-card__scroll">
+                  <table className="st-tbl st-tbl--pending">
+                    <caption className="sr-only">{t("st.stage.pending")}</caption>
+                    <thead>
+                      <tr>
+                        {!own ? <SortTh label={t("st.pending.col.hospital")} active={sort === "name"} dir={dir} onSort={() => headSort("name")} /> : null}
+                        <th scope="col" className="st-r">{t("st.pending.col.paid")}</th>
+                        <th scope="col" className="st-r">{t("st.pending.col.fee")}</th>
+                        <th scope="col" className="st-r">{t("st.pending.col.net")}</th>
+                        <th scope="col" className="st-r">{t("st.pending.col.transferred")}</th>
+                        <SortTh label={t("st.pending.col.unsettled")} active={sort === "unsettled"} dir={dir} onSort={() => headSort("unsettled")} right />
+                        <SortTh label={t("st.pending.col.last")} active={sort === "last_counted"} dir={dir} onSort={() => headSort("last_counted")} right />
+                        <th scope="col">{t("st.pending.col.status")}</th>
+                        <th scope="col"><span className="sr-only">{t("pay.rf.col.action")}</span></th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.hospitals.map((h) => (
+                        <tr key={h.hospitalId}>
+                          {!own ? <td><button type="button" className="st-rowbtn" aria-label={`${t("st.tr.history")} · ${h.hospitalName}`} onClick={() => setHistory(h)}>{h.hospitalName}</button></td> : null}
+                          <td className="st-r st-nowrap">{won(h.paid)}</td>
+                          <td className="st-r st-nowrap">{won(h.fee)}</td>
+                          <td className="st-r st-nowrap">{won(h.net)}</td>
+                          <td className="st-r st-nowrap">{h.transferred === 0 ? <span className="st-zero">0</span> : won(h.transferred)}</td>
+                          <td className="st-r st-nowrap"><strong>{won(h.unsettled)}</strong></td>
+                          <td className="st-r st-nowrap">{h.lastCountedOn ?? "—"}</td>
+                          <td><StatusPill status={h.status}>{t(`st.pending.status.${h.status}` as never)}</StatusPill></td>
+                          <td><div className="st-actions"><Actions h={h} isSuper={isSuper} onTransfer={setTransfer} onHistory={setHistory} /></div></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        {!own ? <td>{t("st.pending.shown", { n: won(data.hospitals.length) })}</td> : null}
+                        <td className="st-r st-nowrap">{won(sum((h) => h.paid))}</td>
+                        <td className="st-r st-nowrap">{won(sum((h) => h.fee))}</td>
+                        <td className="st-r st-nowrap">{won(sum((h) => h.net))}</td>
+                        <td className="st-r st-nowrap">{won(sum((h) => h.transferred))}</td>
+                        <td className="st-r st-nowrap">{won(sum((h) => h.unsettled))}</td>
+                        <td colSpan={3} />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </div>
               <ul className="pay-cards">
                 {data.hospitals.map((h) => (
                   <li key={h.hospitalId} className="bk-card">
-                    <div className="bk-card__top"><span>{t(`st.pending.status.${h.status}` as never)}</span><strong>{won(h.unsettled)}</strong></div>
+                    <div className="bk-card__top"><StatusPill status={h.status}>{t(`st.pending.status.${h.status}` as never)}</StatusPill><strong>{won(h.unsettled)}</strong></div>
                     {!own ? <p className="bk-card__name pay-card__name">{h.hospitalName}</p> : null}
                     <dl className="bk-dl">
                       <dt>{t("st.pending.col.paid")}</dt><dd className="pay-r">{won(h.paid)}</dd>

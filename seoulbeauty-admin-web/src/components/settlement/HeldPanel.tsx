@@ -6,13 +6,16 @@ import { Notice } from "../hospitals/parts";
 import HospitalCombo from "../payments/HospitalCombo";
 import PaymentDrawer from "../payments/PaymentDrawer";
 import { Pager } from "../payments/PaymentsTables";
+import { InfoIcon, SortTh } from "./parts";
 import type { ApiResult, Me } from "@/lib/api";
 import { loginUrl } from "@/lib/config";
 import { useT } from "@/lib/locale";
 import { methodKey } from "@/lib/paymentFees";
-import { fetchHeld, monthDayTime, visitText, won, type Dir, type HeldItem, type HeldList, type HeldSort } from "@/lib/settlement";
+import { fetchHeld, monthDayTime, moveAt, visitText, won, type Dir, type HeldItem, type HeldList, type HeldSort } from "@/lib/settlement";
 
-const SORTS: readonly HeldSort[] = ["treatment_time", "paid_at", "amount", "hospital"];
+const SORT_OPTIONS: readonly (readonly [HeldSort, Dir])[] = [
+  ["treatment_time", "asc"], ["treatment_time", "desc"], ["paid_at", "desc"], ["paid_at", "asc"], ["amount", "desc"], ["amount", "asc"], ["hospital", "asc"], ["hospital", "desc"],
+];
 const leaveToLogin = () => window.location.assign(loginUrl());
 
 /** A (held): payments that wait for the treatment and the nightly move. Only hospitals that hold money can be picked. */
@@ -56,25 +59,33 @@ export default function HeldPanel({ me, onChanged }: { me: Me; onChanged: () => 
   const hospitalName = hospitals[0]?.name ?? "";
 
   const changeSort = (s: HeldSort) => { setSort(s); setDir(s === "amount" || s === "paid_at" ? "desc" : "asc"); setPage(1); };
+  // The head of a column sorts it: a second press flips the direction.
+  const headSort = (s: HeldSort) => { if (sort === s) { setDir((d) => (d === "asc" ? "desc" : "asc")); setPage(1); } else changeSort(s); };
+  const options = SORT_OPTIONS.filter(([s]) => !(own && s === "hospital"));
 
   return (
-    <section className="pay-list st-held" aria-busy={loading}>
-      <div className="pay-simple__top">
-        {own ? (
-          hospitalName ? <p className="bk-chip"><Icon name="hospital" size={14} />{hospitalName}</p> : <span />
-        ) : (
-          <div className="pay-simple__hosp"><HospitalCombo hospitals={hospitals} value={hospitalId} onChange={(id) => { setHospitalId(id); setPage(1); }} allLabel={t("st.hospital.all")} label={t("st.hospital")} /></div>
-        )}
-        <div className="st-sort">
-          <label className="field"><span className="field__label">{t("st.held.sort")}</span>
-            <select className="sel sel--field" value={sort} onChange={(e) => changeSort(e.target.value as HeldSort)}>
-              {SORTS.filter((s) => !(own && s === "hospital")).map((s) => <option key={s} value={s}>{t(`st.held.sort.${s}` as never)}</option>)}
-            </select>
-          </label>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setDir((d) => (d === "asc" ? "desc" : "asc")); setPage(1); }}>{t(dir === "asc" ? "st.held.dir.asc" : "st.held.dir.desc")}</button>
+    <section className="st-stack st-held" aria-busy={loading}>
+      <div className="st-info" role="note">
+        <InfoIcon />
+        <div>
+          <p><strong>{t("st.info.held.t")}</strong></p>
+          <p className="st-info__b">{t("st.info.held.b")}</p>
         </div>
       </div>
-      {!own ? <p className="muted pay-qnote">{t("st.held.hospitalOnly")}</p> : null}
+
+      <section className="st-fpanel" aria-label={t("st.held.sort")}>
+        {own ? (
+          hospitalName ? <p className="bk-chip"><Icon name="hospital" size={14} />{hospitalName}</p> : null
+        ) : (
+          <div className="st-hosp"><HospitalCombo hospitals={hospitals} value={hospitalId} onChange={(id) => { setHospitalId(id); setPage(1); }} allLabel={t("st.hospital.all")} label={t("st.hospital")} /></div>
+        )}
+        <label className="field st-w-sort"><span className="field__label">{t("st.held.sort")}</span>
+          <select className="sel sel--field" value={`${sort}:${dir}`} onChange={(e) => { const [s, d] = e.target.value.split(":"); setSort(s as HeldSort); setDir(d as Dir); setPage(1); }}>
+            {options.map(([s, d]) => <option key={`${s}:${d}`} value={`${s}:${d}`}>{t(`st.so.held.${s}.${d}` as never)}</option>)}
+          </select>
+        </label>
+        {!own ? <p className="st-fpanel__note"><InfoIcon size={14} />{t("st.held.hospitalOnly")}</p> : null}
+      </section>
       {hospitalsTruncated ? <Notice tone="info" icon="info">{t("st.held.truncated")}</Notice> : null}
 
       {failed ? (
@@ -83,42 +94,44 @@ export default function HeldPanel({ me, onChanged }: { me: Me; onChanged: () => 
 
       {data ? (
         <div className={loading ? "bk-busy" : undefined}>
-          <p className="pay-totals">{t("st.held.total", { n: won(data.total), amount: won(data.amount) })}</p>
           {data.items.length === 0 ? (
             <div className="bk-none"><Icon name="search" size={28} /><h2>{t("st.held.empty.title")}</h2><p>{t("st.held.empty.body")}</p></div>
           ) : (
             <>
-              <div className="pay-tbl-wrap">
-                <table className="tbl pay-tbl pay-tbl--stage">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("pay.col.patient")}</th>
-                      {!own ? <th scope="col">{t("pay.col.hospital")}</th> : null}
-                      <th scope="col">{t("pay.col.treatment")}</th>
-                      <th scope="col">{t("pay.col.visitAt")}</th>
-                      <th scope="col">{t("st.held.col.paidAt")}</th>
-                      <th scope="col">{t("st.held.col.method")}</th>
-                      <th scope="col" className="pay-r">{t("pay.col.amount")}</th>
-                      <th scope="col">{t("st.held.col.state")}</th>
-                      <th scope="col"><span className="sr-only">{t("pay.rf.col.action")}</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.items.map((r) => (
-                      <tr key={r.id}>
-                        <td><span className="pay-ell" title={r.patientName}>{r.patientName || "—"}</span></td>
-                        {!own ? <td><span className="pay-ell" title={r.hospitalName}>{r.hospitalName}</span></td> : null}
-                        <td><span className="pay-ell" title={r.treatmentName}>{r.treatmentName || "—"}</span></td>
-                        <td className="pay-nowrap">{visitText(r.visitDate, r.visitTime)}</td>
-                        <td className="pay-nowrap">{monthDayTime(r.paidAt)}</td>
-                        <td className="pay-nowrap">{t(methodKey(r.payMethod as never))}</td>
-                        <td className="pay-r pay-strong">{won(r.amount)}</td>
-                        <td><State item={r} /></td>
-                        <td><button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpenId(r.id)}>{t("pay.rf.open")}</button></td>
+              <div className="st-card pay-tbl-wrap">
+                <div className="st-card__h"><h2>{t("st.held.title", { n: won(data.total) })}</h2><span className="st-note">{own ? hospitalName : hospitalId === 0 ? t("st.hospital.all") : (hospitals.find((h) => h.id === hospitalId)?.name ?? "")}</span></div>
+                <div className="st-card__scroll">
+                  <table className="st-tbl st-tbl--held">
+                    <caption className="sr-only">{t("st.held.title", { n: won(data.total) })}</caption>
+                    <thead>
+                      <tr>
+                        <SortTh label={t("st.held.col.time")} active={sort === "treatment_time"} dir={dir} onSort={() => headSort("treatment_time")} />
+                        <th scope="col">{t("st.held.col.paidAt")}</th>
+                        <th scope="col">{t("pay.col.patient")}</th>
+                        {!own ? <SortTh label={t("pay.col.hospital")} active={sort === "hospital"} dir={dir} onSort={() => headSort("hospital")} /> : null}
+                        <th scope="col">{t("pay.col.treatment")}</th>
+                        <th scope="col">{t("st.held.col.method")}</th>
+                        <SortTh label={t("pay.col.amount")} active={sort === "amount"} dir={dir} onSort={() => headSort("amount")} right />
+                        <th scope="col">{t("st.held.col.moves")}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.items.map((r) => (
+                        <tr key={r.id}>
+                          <td className="st-nowrap">{visitText(r.visitDate, r.visitTime)}</td>
+                          <td className="st-nowrap">{monthDayTime(r.paidAt)}</td>
+                          <td><button type="button" className="st-rowbtn" aria-label={`${t("pay.rf.open")} · ${r.patientName || r.id}`} onClick={() => setOpenId(r.id)}>{r.patientName || "—"}</button></td>
+                          {!own ? <td>{r.hospitalName}</td> : null}
+                          <td>{r.treatmentName || "—"}</td>
+                          <td className="st-nowrap">{t(methodKey(r.payMethod as never))}</td>
+                          <td className="st-r st-nowrap"><strong>{won(r.amount)}</strong></td>
+                          <td className="st-nowrap"><State item={r} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot><tr><td colSpan={own ? 5 : 6}>{t("st.total")}</td><td className="st-r st-nowrap">{won(data.amount)}</td><td /></tr></tfoot>
+                  </table>
+                </div>
               </div>
               <ul className="pay-cards">
                 {data.items.map((r) => (
@@ -130,7 +143,7 @@ export default function HeldPanel({ me, onChanged }: { me: Me; onChanged: () => 
                       <dt>{t("pay.col.treatment")}</dt><dd>{r.treatmentName || "—"}</dd>
                       <dt>{t("st.held.col.paidAt")}</dt><dd>{monthDayTime(r.paidAt)}</dd>
                       <dt>{t("st.held.col.method")}</dt><dd>{t(methodKey(r.payMethod as never))}</dd>
-                      <dt>{t("st.held.col.state")}</dt><dd><State item={r} /></dd>
+                      <dt>{t("st.held.col.moves")}</dt><dd><State item={r} /></dd>
                     </dl>
                     <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpenId(r.id)}>{t("pay.rf.open")}</button>
                   </li>
@@ -147,8 +160,10 @@ export default function HeldPanel({ me, onChanged }: { me: Me; onChanged: () => 
   );
 }
 
+/** When the payment moves to B: tonight (treatment done), the treatment day at 23:50, or never (no method, so no fee). */
 function State({ item }: { item: HeldItem }) {
   const t = useT();
   if (item.blocked === "no_method") return <span className="muted" title={t("st.held.noMethod.hint")} aria-label={`${t("st.held.state.noMethod")}. ${t("st.held.noMethod.hint")}`}>{t("st.held.state.noMethod")}</span>;
-  return <span className={item.completed ? undefined : "muted"}>{t(item.completed ? "st.held.state.done" : "st.held.state.waiting")}</span>;
+  if (item.completed) return <span>{t("st.held.state.done")}</span>;
+  return <span className="muted" title={t("st.held.state.waiting")}>{moveAt(item.visitDate)}</span>;
 }

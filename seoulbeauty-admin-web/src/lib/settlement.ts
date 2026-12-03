@@ -184,3 +184,17 @@ export function monthDayTime(v: string): string {
 }
 /** The visit as "2026-12-15 16:00"; "—" when there is no date. */
 export const visitText = (date: string, time: string): string => (date ? (time ? `${date} ${time}` : date) : "—");
+
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+const ymd = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+/** First and last day of the month `offset` months from now (0 = this month, -1 = last month), as "YYYY-MM-DD". */
+export function monthRange(offset: 0 | -1, now: Date = new Date()): { from: string; to: string } {
+  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
+  return { from: ymd(first), to: ymd(last) };
+}
+/** "2026-12-15" -> "12-15 23:50": the moment a held payment moves to B; "—" when there is no date. */
+export function moveAt(visitDate: string): string {
+  const m = /^\d{4}-(\d{2}-\d{2})/.exec(visitDate);
+  return m ? `${m[1]} 23:50` : "—";
+}

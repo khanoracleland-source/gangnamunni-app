@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import AdminShell from "../AdminShell";
 import { Notice } from "../hospitals/parts";
 import HeldPanel from "./HeldPanel";
 import FeeLink from "./FeeLink";
+import { ArrowRight } from "./parts";
 import PendingPanel from "./PendingPanel";
 import TransferredPanel from "./TransferredPanel";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
@@ -119,11 +120,16 @@ function Board({ me }: { me: Me }) {
     transferred: overview ? t("st.card.transferred", { hospitals: won(overview.transferred.hospitals) }) : " ",
   };
 
+  const letters: Record<Stage, string> = { held: "A", pending: "B", transferred: "C" };
+
   return (
-    <div className="pay-page st-page">
-      <div className="pay-simple__top">
+    <div className="st-page">
+      <div className="st-head">
         <Link href="/payments" className="btn btn--ghost btn--sm">{t("st.back")}</Link>
-        {me.admin.role === "super_admin" ? <FeeLink /> : null}
+        <div className="st-head__r">
+          <span className="st-role" role="status"><span className="sr-only">{t("st.role.as")}</span>{t(`role.${me.admin.role}` as never)}</span>
+          {me.admin.role === "super_admin" ? <FeeLink /> : null}
+        </div>
       </div>
 
       {problem === "failed" ? (
@@ -131,19 +137,22 @@ function Board({ me }: { me: Me }) {
       ) : null}
       {overview?.truncated ? <Notice tone="info" icon="info">{t("st.truncated")}</Notice> : null}
 
-      <section className={`pay-board${overview === null && problem === null ? " bk-busy" : ""}`} aria-label={t("st.flow")} aria-busy={overview === null && problem === null}>
-        <div className="pay-boxes pay-boxes--tabs" role="tablist" aria-label={t("st.tabs")} onKeyDown={onKey}>
-          {STAGES.map((s) => {
+      <section className={overview === null && problem === null ? "bk-busy" : undefined} aria-label={t("st.flow")} aria-busy={overview === null && problem === null}>
+        <div className="st-flow" role="tablist" aria-label={t("st.tabs")} onKeyDown={onKey}>
+          {STAGES.map((s, i) => {
             const on = stage === s;
             return (
-              <div key={s} role="presentation" className={`pay-box st-box st-box--${s}`} data-active={on}>
-                <button type="button" role="tab" id={`st-stage-${s}`} aria-selected={on} aria-controls="st-panel" tabIndex={on ? 0 : -1} className="pay-box__main" onClick={() => pick(s)}>
-                  <span className="pay-box__label">{t(`st.stage.${s}` as never)}</span>
-                  <span className="pay-box__value">{value[s]}<small>{t("st.unit")}</small></span>
-                  <span className="muted pay-box__sub">{sub[s]}</span>
-                  <span className="muted pay-box__note">{t(`st.stage.${s}.note` as never)}</span>
+              <Fragment key={s}>
+                {i > 0 ? (
+                  <div className="st-hop" aria-hidden="true"><ArrowRight />{s === "transferred" ? <span>{t("st.flow.hop")}</span> : null}</div>
+                ) : null}
+                <button type="button" role="tab" id={`st-stage-${s}`} aria-selected={on} aria-controls="st-panel" tabIndex={on ? 0 : -1} className="st-stage" onClick={() => pick(s)}>
+                  <span className="st-stage__k"><b>{letters[s]}</b>{t(`st.flow.${s}` as never)}</span>
+                  <span className="st-stage__s">{t(`st.flow.${s}.sub` as never)}</span>
+                  <strong className="st-stage__v">{value[s]}<small>{t("st.unit")}</small></strong>
+                  <span className="st-stage__n">{sub[s]}</span>
                 </button>
-              </div>
+              </Fragment>
             );
           })}
         </div>
