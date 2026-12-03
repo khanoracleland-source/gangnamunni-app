@@ -1,0 +1,158 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import AdminShell from "../AdminShell";
+import { Notice } from "../hospitals/parts";
+import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
+import { fetchMe, type Me } from "@/lib/api";
+import { loginUrl } from "@/lib/config";
+import { useT } from "@/lib/locale";
+import { fetchOverview, parseStage, STAGES, won, type Overview, type Stage } from "@/lib/settlement";
+
+type Phase = "loading" | "ready" | "forbidden" | "redirecting" | "error";
+const leaveToLogin = () => window.location.assign(loginUrl());
+
+/** Settlement: the three boxes (A held, B pending, C transferred) and the list of the chosen box. */
+export default function SettlementPage() {
+  const t = useT();
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [errorKind, setErrorKind] = useState<ErrorKind>("load");
+  const [me, setMe] = useState<Me | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      const res = await fetchMe(controller.signal);
+      if (controller.signal.aborted) return;
+      if (res.ok) {
+        setMe(res.data);
+        if (!res.data.features.payments) {
+          setErrorKind("paymentsOff");
+          setPhase("error");
+        } else setPhase("ready");
+        return;
+      }
+      if (res.status === 401) {
+        setPhase("redirecting");
+        leaveToLogin();
+      } else if (res.status === 403) setPhase("forbidden");
+      else {
+        setErrorKind(res.status === 404 ? "disabled" : res.status === 503 ? "session" : "load");
+        setPhase("error");
+      }
+    })();
+    return () => controller.abort();
+  }, [attempt]);
+
+  let screen: ReactNode = null;
+  if (phase === "loading") screen = <LoadingScreen text={t("st.loading")} />;
+  else if (phase === "redirecting") screen = <RedirectingScreen />;
+  else if (phase === "forbidden") screen = <ForbiddenScreen variant="hospitals" />;
+  else if (phase === "error") screen = <ErrorScreen kind={errorKind} onRetry={() => { setPhase("loading"); setAttempt((n) => n + 1); }} retrying={false} />;
+
+  return (
+    <AdminShell admin={me?.admin ?? null} features={me?.features ?? null} title={t("st.title")} description={t("st.subtitle")} screen={screen}>
+      {phase === "ready" && me ? <Board me={me} /> : null}
+    </AdminShell>
+  );
+}
+
+function Board({ me }: { me: Me }) {
+  const t = useT();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const stage = parseStage(params.get("stage"));
+  const [overview, setOverview] = useState<Overview | null>(null);
+  // "off": the server answered 404 (the settlement switch is off); "failed": any other failure.
+  const [problem, setProblem] = useState<"off" | "failed" | null>(null);
+  const [tick, setTick] = useState(0);
+  // A counter the lists bump after a write, so the boxes above are read again.
+  const [changed, setChanged] = useState(0);
+
+  useEffect(() => {
+    const c = new AbortController();
+    void fetchOverview(c.signal).then((res) => {
+      if (c.signal.aborted) return;
+      if (res.ok) {
+        setOverview(res.data);
+        setProblem(null);
+      } else if (res.status === 401) leaveToLogin();
+      else setProblem(res.status === 404 ? "off" : "failed");
+    });
+    return () => c.abort();
+  }, [tick, changed]);
+
+  const pick = (s: Stage) => {
+    const next = new URLSearchParams(params.toString());
+    next.set("stage", s);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = STAGES.indexOf(stage);
+    let n = i;
+    if (e.key === "ArrowRight") n = (i + 1) % STAGES.length;
+    else if (e.key === "ArrowLeft") n = (i + STAGES.length - 1) % STAGES.length;
+    else return;
+    e.preventDefault();
+    pick(STAGES[n]);
+    document.getElementById(`st-stage-${STAGES[n]}`)?.focus();
+  };
+
+  if (problem === "off") return <Notice tone="warn" icon="alert">{t("st.off")}</Notice>;
+
+  const value: Record<Stage, string> = {
+    held: overview ? won(overview.held.amount) : "—",
+    pending: overview ? won(overview.pending.unsettled) : "—",
+    transferred: overview ? won(overview.transferred.total) : "—",
+  };
+  const sub: Record<Stage, string> = {
+    held: overview ? t("st.card.held", { payments: won(overview.held.payments), hospitals: won(overview.held.hospitals) }) : " ",
+    pending: overview ? t("st.card.pending", { hospitals: won(overview.pending.hospitals) }) : " ",
+    transferred: overview ? t("st.card.transferred", { hospitals: won(overview.transferred.hospitals) }) : " ",
+  };
+
+  return (
+    <div className="pay-page st-page">
+      <div className="pay-simple__top">
+        <Link href="/payments" className="btn btn--ghost btn--sm">{t("st.back")}</Link>
+      </div>
+
+      {problem === "failed" ? (
+        <Notice tone="warn" icon="alert" action={<button type="button" className="btn btn--ghost btn--sm" onClick={() => setTick((n) => n + 1)}>{t("st.err.retry")}</button>}>{t("st.err.load")}</Notice>
+      ) : null}
+      {overview?.truncated ? <Notice tone="info" icon="info">{t("st.truncated")}</Notice> : null}
+
+      <section className={`pay-board${overview === null && problem === null ? " bk-busy" : ""}`} aria-label={t("st.flow")} aria-busy={overview === null && problem === null}>
+        <div className="pay-boxes pay-boxes--tabs" role="tablist" aria-label={t("st.tabs")} onKeyDown={onKey}>
+          {STAGES.map((s) => {
+            const on = stage === s;
+            return (
+              <div key={s} role="presentation" className={`pay-box st-box st-box--${s}`} data-active={on}>
+                <button type="button" role="tab" id={`st-stage-${s}`} aria-selected={on} aria-controls="st-panel" tabIndex={on ? 0 : -1} className="pay-box__main" onClick={() => pick(s)}>
+                  <span className="pay-box__label">{t(`st.stage.${s}` as never)}</span>
+                  <span className="pay-box__value">{value[s]}<small>{t("st.unit")}</small></span>
+                  <span className="muted pay-box__sub">{sub[s]}</span>
+                  <span className="muted pay-box__note">{t(`st.stage.${s}.note` as never)}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <div id="st-panel" role="tabpanel" aria-labelledby={`st-stage-${stage}`}>
+        <Panel stage={stage} me={me} onChanged={() => setChanged((n) => n + 1)} />
+      </div>
+    </div>
+  );
+}
+
+/** The list of the chosen stage. Each stage's list is its own component (added with its stage). */
+function Panel({ stage }: { stage: Stage; me: Me; onChanged: () => void }) {
+  const t = useT();
+  return <p className="muted" role="status" data-stage={stage}>{t("st.panel.soon")}</p>;
+}
