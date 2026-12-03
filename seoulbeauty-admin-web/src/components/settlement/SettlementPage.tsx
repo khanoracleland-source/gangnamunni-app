@@ -6,6 +6,7 @@ import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import AdminShell from "../AdminShell";
 import { Notice } from "../hospitals/parts";
 import HeldPanel from "./HeldPanel";
+import PendingPanel from "./PendingPanel";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { fetchMe, type Me } from "@/lib/api";
 import { loginUrl } from "@/lib/config";
@@ -156,5 +157,6 @@ function Board({ me }: { me: Me }) {
 function Panel({ stage, me, onChanged }: { stage: Stage; me: Me; onChanged: () => void }) {
   const t = useT();
   if (stage === "held") return <HeldPanel me={me} onChanged={onChanged} />;
+  if (stage === "pending") return <PendingPanel me={me} onChanged={onChanged} />;
   return <p className="muted" role="status">{t("st.panel.soon")}</p>;
 }
