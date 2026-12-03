@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import AdminShell from "../AdminShell";
 import { Notice } from "../hospitals/parts";
+import HeldPanel from "./HeldPanel";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { fetchMe, type Me } from "@/lib/api";
 import { loginUrl } from "@/lib/config";
@@ -152,7 +153,8 @@ function Board({ me }: { me: Me }) {
 }
 
 /** The list of the chosen stage. Each stage's list is its own component (added with its stage). */
-function Panel({ stage }: { stage: Stage; me: Me; onChanged: () => void }) {
+function Panel({ stage, me, onChanged }: { stage: Stage; me: Me; onChanged: () => void }) {
   const t = useT();
-  return <p className="muted" role="status" data-stage={stage}>{t("st.panel.soon")}</p>;
+  if (stage === "held") return <HeldPanel me={me} onChanged={onChanged} />;
+  return <p className="muted" role="status">{t("st.panel.soon")}</p>;
 }
