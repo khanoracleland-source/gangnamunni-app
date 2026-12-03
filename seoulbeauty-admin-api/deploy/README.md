@@ -1815,3 +1815,14 @@ Answers of the sign-in routes: `POST /v1/auth/login` 200 / 400 / 401 (wrong ID o
 `POST /v1/auth/logout`; `GET /v1/auth/session`. Reset: `POST /v1/auth/reset/request|verify|confirm` (404 unless `ADMIN_NEST_RESET=1`).
 
 Rollback: set `ADMIN_NEST_SESSIONS=0` (API) and remove `SetEnv ADMIN_NEST_LOGIN` (Apache); the PHP login and the PHP session check work again at once.
+
+### 35.3 Settlement part 3: held list (A), transferred list (C), ledger and overview (same `ADMIN_SETTLEMENT` switch)
+
+Read-only routes under `v1/settlement` (404 while the switch is off; hospital accounts see only their own hospitals):
+
+- `GET overview` — the three boxes: A (held now), B (still due), C (transferred in all). A 404 here is how the page learns settlement is off.
+- `GET held` — A. Paid booking payments not yet moved to B. Refunded payments and payments of cancelled / refunded / no-show bookings are left out. Query: `hospital_id`, `sort=treatment_time|paid_at|amount|hospital`, `dir`, `page`. The answer also lists only the hospitals that hold money. A payment with no recorded pay method is marked `blocked: "no_method"` (the nightly move cannot price it).
+- `GET transferred` — C. Per hospital, transfers less reversals; hospitals with nothing transferred are not listed. Query: `from`+`to` (both or none), `hospital_id`, `sort=total|name|last`, `dir`. Also returns the all-time total.
+- `GET transfers` — the ledger (transfers and reversals), newest first. Query: `hospital_id`, `from`+`to`, `page`. Who entered a row, and its memo, are shown to super admins only. A range shows the net of the moves and transfers inside it, so a hospital with only a reversal in the range is not listed.
+
+No new tables, no new env keys. Tests: `npx jest src/payments/settlement`.

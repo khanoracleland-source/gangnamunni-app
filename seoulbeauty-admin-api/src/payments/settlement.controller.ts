@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { AdminGuard, CsrfGuard, ScopedAdminRequest, SettlementEnabledGuard, SuperAdminRoleGuard } from '../admin-auth/admin.guard';
+import { AdminGuard, CsrfGuard, ScopedAdminRequest, SettlementEnabledGuard, SUPER_ADMIN_ROLE, SuperAdminRoleGuard } from '../admin-auth/admin.guard';
 import { SettlementService } from './settlement.service';
 import { SettlementTransfersService } from './settlement.transfers.service';
 
@@ -20,6 +20,34 @@ export class SettlementController {
   @UseGuards(SettlementEnabledGuard, AdminGuard)
   pending(@Req() req: ScopedAdminRequest, @Query() query: Record<string, unknown>) {
     return this.settlement.pending(scopeOfReq(req), query);
+  }
+
+  /** The three boxes: A held now, B still due, C transferred in all. A 404 here (switch off) is how the page learns settlement is off. */
+  @Get('overview')
+  @UseGuards(SettlementEnabledGuard, AdminGuard)
+  overview(@Req() req: ScopedAdminRequest) {
+    return this.settlement.overview(scopeOfReq(req));
+  }
+
+  /** A: payments waiting for the nightly move; `hospital_id`, `sort=treatment_time|paid_at|amount|hospital`, `dir`, `page`. The answer also lists the hospitals that hold money. */
+  @Get('held')
+  @UseGuards(SettlementEnabledGuard, AdminGuard)
+  held(@Req() req: ScopedAdminRequest, @Query() query: Record<string, unknown>) {
+    return this.settlement.held(scopeOfReq(req), query);
+  }
+
+  /** C: hospitals that were transferred money; `from`/`to` (both or none), `hospital_id`, `sort=total|name|last`, `dir`. Only hospitals with a transfer are listed. */
+  @Get('transferred')
+  @UseGuards(SettlementEnabledGuard, AdminGuard)
+  transferred(@Req() req: ScopedAdminRequest, @Query() query: Record<string, unknown>) {
+    return this.settlement.transferred(scopeOfReq(req), query);
+  }
+
+  /** The ledger of transfers and reversals, newest first; `hospital_id`, `from`/`to`, `page`. */
+  @Get('transfers')
+  @UseGuards(SettlementEnabledGuard, AdminGuard)
+  entries(@Req() req: ScopedAdminRequest, @Query() query: Record<string, unknown>) {
+    return this.settlement.entries(scopeOfReq(req), req.admin.role === SUPER_ADMIN_ROLE, query);
   }
 
   /** B -> C: records a transfer to a hospital's account (after sending it in Inicis). */
