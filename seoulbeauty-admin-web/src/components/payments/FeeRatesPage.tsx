@@ -91,6 +91,7 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
   const [method, setMethod] = useState<(typeof METHODS)[number]>("card");
   const [percent, setPercent] = useState("");
   const [from, setFrom] = useState(tomorrow);
+  const [until, setUntil] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
@@ -113,9 +114,9 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
     setFieldErr({});
     if (bp === null) { setFieldErr({ rateBp: "bad_value" }); setProblem("pay.rates.err.fields"); return; }
     setBusy(true);
-    const res = await createFeeRate({ payMethod: method, rateBp: bp, effectiveFrom: from });
+    const res = await createFeeRate({ payMethod: method, rateBp: bp, effectiveFrom: from, ...(data.endDates && until ? { validUntil: until } : {}) });
     setBusy(false);
-    if (res.ok) { setDone(t("pay.rates.added", { method: t(methodKey(method)), rate: bpToPercent(bp), from })); setPercent(""); onChanged(); return; }
+    if (res.ok) { setDone(t("pay.rates.added", { method: t(methodKey(method)), rate: bpToPercent(bp), from })); setPercent(""); setUntil(""); onChanged(); return; }
     fail(res.status, res.error, res.fields);
   };
 
@@ -132,8 +133,13 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
 
   return (
     <div className="pay-page">
-      <p><Link href="/payments" className="btn btn--ghost btn--sm"><Icon name="chevron" size={14} />{t("pay.rates.back")}</Link></p>
+      <p><Link href="/payments" className="btn btn--ghost btn--sm"><Icon name="chevron" size={14} />{t("pay.rates.back")}</Link>{data.endDates ? <> <Link href="/payments/settlement" className="btn btn--ghost btn--sm">{t("st.fee.settlementLink")}</Link></> : null}</p>
       <p className="muted">{t("pay.rates.rule")}</p>
+      {data.alerts.map((a) => (
+        <Notice key={a.payMethod} tone="warn" icon="alert">
+          {t(a.level === "expired" ? "st.fee.alert.expired" : "st.fee.alert.soon", { method: t(methodKey(a.payMethod)), date: a.validUntil, days: String(a.daysLeft) })}
+        </Notice>
+      ))}
 
       <div className="pay-boxes">
         {METHODS.map((m) => {
@@ -155,7 +161,7 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
         <section aria-label={t("pay.rates.history")}>
           <h2 className="pay-board__title">{t("pay.rates.history")}</h2>
           <table className="pay-gtbl">
-            <thead><tr><th scope="col">{t("pay.col.method")}</th><th scope="col" className="pay-r">{t("pay.rates.rate")}</th><th scope="col">{t("pay.rates.from")}</th><th scope="col">{t("pay.col.status")}</th><th scope="col"><span className="sr-only">{t("pay.rates.remove")}</span></th></tr></thead>
+            <thead><tr><th scope="col">{t("pay.col.method")}</th><th scope="col" className="pay-r">{t("pay.rates.rate")}</th><th scope="col">{t("pay.rates.from")}</th>{data.endDates ? <th scope="col">{t("st.fee.col.until")}</th> : null}<th scope="col">{t("pay.col.status")}</th><th scope="col"><span className="sr-only">{t("pay.rates.remove")}</span></th></tr></thead>
             <tbody>
               {data.items.map((r) => {
                 const st = statusOf(r, data.items, today);
@@ -164,6 +170,7 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
                     <th scope="row">{t(methodKey(r.payMethod))}</th>
                     <td className="pay-r">{bpToPercent(r.rateBp)}%</td>
                     <td className="pay-nowrap">{r.effectiveFrom}</td>
+                    {data.endDates ? <td className="pay-nowrap">{r.validUntil ?? <span className="muted">{t("st.fee.until.none")}</span>}</td> : null}
                     <td><span className={`bk-st bk-st--${st === "active" ? "completed" : st === "scheduled" ? "pending" : "refunded"}`}>{t(`pay.rates.st.${st}` as never)}</span></td>
                     <td className="pay-r">
                       {st === "scheduled" ? (confirmId === r.id ? (
@@ -176,7 +183,7 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
                   </tr>
                 );
               })}
-              {data.items.length === 0 ? <tr><td colSpan={5} className="muted">{t("pay.rates.empty")}</td></tr> : null}
+              {data.items.length === 0 ? <tr><td colSpan={data.endDates ? 6 : 5} className="muted">{t("pay.rates.empty")}</td></tr> : null}
             </tbody>
           </table>
         </section>
@@ -196,6 +203,12 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
             <input className="input" type="date" min={minDate} max={addDays(today, 90)} value={from} aria-invalid={fieldErr.effectiveFrom ? true : undefined} onChange={(e) => setFrom(e.target.value)} />
             {fieldErr.effectiveFrom ? <span className="field__error">{t(`pay.rates.err.${fieldErr.effectiveFrom === "not_after_latest" ? "notAfter" : fieldErr.effectiveFrom === "must_be_future" ? "mustFuture" : "date"}` as never)}</span> : <span className="muted">{t(hasRate ? "pay.rates.fromHintNext" : "pay.rates.fromHintFirst")}</span>}
           </label>
+          {data.endDates ? (
+            <label className="field"><span className="field__label">{t("st.fee.validUntil")}</span>
+              <input className="input" type="date" min={from || undefined} value={until} aria-invalid={fieldErr.validUntil ? true : undefined} onChange={(e) => setUntil(e.target.value)} />
+              {fieldErr.validUntil ? <span className="field__error">{t("st.fee.err.validUntil")}</span> : <span className="muted">{t("st.fee.validUntilHint")}</span>}
+            </label>
+          ) : null}
           {bp !== null && from ? <p className="muted pay-preview">{t("pay.rates.preview", { method: t(methodKey(method)), rate: bpToPercent(bp), from, example: String(Math.floor((50000 * bp) / 10000)) })}</p> : null}
           <button type="submit" className="btn btn--primary" disabled={busy || bp === null || !from}>{t("pay.rates.save")}</button>
         </form>

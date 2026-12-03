@@ -9,7 +9,9 @@ import { GroupTable } from "./PaymentsTables";
 import PaymentDrawer from "./PaymentDrawer";
 import { PeriodBoard, Sections, Totals } from "./PaymentStages";
 import RefundHistory from "./RefundHistory";
-import type { BoardPeriod, SectionStage } from "@/lib/api";
+import FeeLink from "../settlement/FeeLink";
+import { type BoardPeriod, type SectionStage } from "@/lib/api";
+import { fetchOverview } from "@/lib/settlement";
 import { useT } from "@/lib/locale";
 import { rangeProblem } from "@/lib/payments";
 
@@ -29,6 +31,13 @@ export default function SimplePayments({ own, isSuper, hospitals, hospitalName }
   // The payment whose panel is open, and a counter that reloads the lists and the history after a refund.
   const [openId, setOpenId] = useState<number | null>(null);
   const [changed, setChanged] = useState(0);
+  // The settlement page opens from here once the server has it switched on (a 404 means off).
+  const [settlementOn, setSettlementOn] = useState(false);
+  useEffect(() => {
+    const c = new AbortController();
+    void fetchOverview(c.signal).then((res) => { if (!c.signal.aborted && res.ok) setSettlementOn(true); });
+    return () => c.abort();
+  }, []);
 
   // Dates count only when both are chosen and make a valid range.
   const problem = from && to ? rangeProblem(from, to) : null;
@@ -53,7 +62,10 @@ export default function SimplePayments({ own, isSuper, hospitals, hospitalName }
         ) : (
           <div className="pay-simple__hosp"><HospitalCombo hospitals={hospitals} value={hospitalId} onChange={setHospitalId} /></div>
         )}
-        {isSuper ? <Link href="/payments/fee-rates" className="btn btn--ghost btn--sm"><Icon name="gear" size={14} />{t("pay.rates.link")}</Link> : null}
+        <div className="st-sort">
+          {settlementOn ? <Link href="/payments/settlement" className="btn btn--primary btn--sm">{t("st.fee.settlementLink")}</Link> : null}
+          {isSuper ? (settlementOn ? <FeeLink /> : <Link href="/payments/fee-rates" className="btn btn--ghost btn--sm"><Icon name="gear" size={14} />{t("pay.rates.link")}</Link>) : null}
+        </div>
       </div>
 
       <div className="pay-board__head">

@@ -2267,8 +2267,12 @@ export async function fetchPaymentOverview(q: PaymentsRangeQuery, signal?: Abort
   return { ok: true, data: { methods, weeks, orderedHeld: { count: num(obj(d.orderedHeld).count), amount: num(obj(d.orderedHeld).amount) } } };
 }
 
-export type FeeRateItem = { id: number; payMethod: PayMethod; rateBp: number; effectiveFrom: string; createdByName: string };
-export type FeeRates = { today: string; current: Partial<Record<"card" | "bank_transfer", { rateBp: number; effectiveFrom: string | null } | null>>; items: FeeRateItem[] };
+/** `validUntil`: the last day the rate is confirmed for (only when settlement is on); null = no end date. */
+export type FeeRateItem = { id: number; payMethod: PayMethod; rateBp: number; effectiveFrom: string; createdByName: string; validUntil: string | null };
+/** A confirmed rate that ends soon (or ended) and has no later rate to follow it. Only a super admin gets them. */
+export type FeeAlert = { payMethod: PayMethod; rateBp: number; validUntil: string; daysLeft: number; level: "notice" | "urgent" | "expired" };
+export type FeeRates = { today: string; current: Partial<Record<"card" | "bank_transfer", { rateBp: number; effectiveFrom: string | null } | null>>; items: FeeRateItem[]; alerts: FeeAlert[];
+  /** The server sends end dates and alerts (settlement is on). */ endDates: boolean };
 
 export async function fetchFeeRates(signal?: AbortSignal): Promise<ApiResult<FeeRates>> {
   const res = await getJson("/v1/payments/fee-rates", signal);
@@ -2281,12 +2285,17 @@ export async function fetchFeeRates(signal?: AbortSignal): Promise<ApiResult<Fee
   }
   const items: FeeRateItem[] = list(d.items).map((v) => {
     const r = obj(v);
-    return { id: num(r.id), payMethod: payMethod(r.payMethod), rateBp: num(r.rateBp), effectiveFrom: str(r.effectiveFrom), createdByName: str(r.createdByName) };
+    return { id: num(r.id), payMethod: payMethod(r.payMethod), rateBp: num(r.rateBp), effectiveFrom: str(r.effectiveFrom), createdByName: str(r.createdByName), validUntil: str(r.validUntil) || null };
   }).filter((r) => r.id > 0);
-  return { ok: true, data: { today: str(d.today), current, items } };
+  const alerts: FeeAlert[] = list(d.alerts).map((v) => {
+    const a = obj(v);
+    const level = str(a.level);
+    return { payMethod: payMethod(a.payMethod), rateBp: num(a.rateBp), validUntil: str(a.validUntil), daysLeft: num(a.daysLeft), level: (level === "expired" || level === "urgent" ? level : "notice") as FeeAlert["level"] };
+  }).filter((a) => a.validUntil !== "");
+  return { ok: true, data: { today: str(d.today), current, items, alerts, endDates: Array.isArray(d.alerts) } };
 }
 /** Super admin only. Both writers answer with the shared write result: a refused field is in `fields`. */
-export async function createFeeRate(input: { payMethod: "card" | "bank_transfer"; rateBp: number; effectiveFrom: string }): Promise<WriteResult<Json>> {
+export async function createFeeRate(input: { payMethod: "card" | "bank_transfer"; rateBp: number; effectiveFrom: string; validUntil?: string }): Promise<WriteResult<Json>> {
   return sendJson("POST", "/v1/payments/fee-rates", input);
 }
 export async function deleteFeeRate(id: number): Promise<WriteResult<Json>> {

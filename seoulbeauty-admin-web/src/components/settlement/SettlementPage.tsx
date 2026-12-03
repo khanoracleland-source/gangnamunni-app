@@ -6,7 +6,9 @@ import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import AdminShell from "../AdminShell";
 import { Notice } from "../hospitals/parts";
 import HeldPanel from "./HeldPanel";
+import FeeLink from "./FeeLink";
 import PendingPanel from "./PendingPanel";
+import TransferredPanel from "./TransferredPanel";
 import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type ErrorKind } from "../StateScreens";
 import { fetchMe, type Me } from "@/lib/api";
 import { loginUrl } from "@/lib/config";
@@ -121,6 +123,7 @@ function Board({ me }: { me: Me }) {
     <div className="pay-page st-page">
       <div className="pay-simple__top">
         <Link href="/payments" className="btn btn--ghost btn--sm">{t("st.back")}</Link>
+        {me.admin.role === "super_admin" ? <FeeLink /> : null}
       </div>
 
       {problem === "failed" ? (
@@ -155,8 +158,7 @@ function Board({ me }: { me: Me }) {
 
 /** The list of the chosen stage. Each stage's list is its own component (added with its stage). */
 function Panel({ stage, me, onChanged }: { stage: Stage; me: Me; onChanged: () => void }) {
-  const t = useT();
   if (stage === "held") return <HeldPanel me={me} onChanged={onChanged} />;
   if (stage === "pending") return <PendingPanel me={me} onChanged={onChanged} />;
-  return <p className="muted" role="status">{t("st.panel.soon")}</p>;
+  return <TransferredPanel me={me} onChanged={onChanged} />;
 }
