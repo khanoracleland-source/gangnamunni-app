@@ -21,7 +21,7 @@ export function rateAt(rows: FeeRate[], method: FeeMethod, day: string): number 
   return best ? best.rateBp : null;
 }
 
-const isRealDate = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isRealDate = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 
 export type FeeBodyResult = { ok: true; plan: FeeRate } | { ok: false; errors: Record<string, string> };
 const ALLOWED = ['payMethod', 'rateBp', 'effectiveFrom'];

@@ -1,0 +1,40 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { AdminGuard, CsrfGuard, ScopedAdminRequest, SettlementEnabledGuard, SuperAdminRoleGuard } from '../admin-auth/admin.guard';
+import { SettlementService } from './settlement.service';
+import { SettlementTransfersService } from './settlement.transfers.service';
+
+const scopeOfReq = (req: ScopedAdminRequest) => ({ scope: req.admin.scope, hospitalIds: req.admin.hospitalIds });
+const actorOf = (req: ScopedAdminRequest) => ({ id: req.admin.id, name: String(req.admin.name || req.admin.username || '').trim() || `admin ${req.admin.id}` });
+
+/**
+ * Settlement (A held -> B pending settlement -> C transferred). Needs ADMIN_SETTLEMENT=1 (otherwise every route answers 404).
+ * A super admin sees every hospital, a hospital account only its own. Recording or reversing a transfer: super admin only.
+ * Guard order for writing: switch (404) -> CSRF (403 csrf) -> signed in (401) -> super admin (403).
+ */
+@Controller('v1/settlement')
+export class SettlementController {
+  constructor(private readonly settlement: SettlementService, private readonly transfers: SettlementTransfersService) {}
+
+  /** B: per hospital paid, fee, net settlement, transferred and unsettled; `from`/`to` (both or none), `filter=balance|all`, `sort`, `dir`. */
+  @Get('pending')
+  @UseGuards(SettlementEnabledGuard, AdminGuard)
+  pending(@Req() req: ScopedAdminRequest, @Query() query: Record<string, unknown>) {
+    return this.settlement.pending(scopeOfReq(req), query);
+  }
+
+  /** B -> C: records a transfer to a hospital's account (after sending it in Inicis). */
+  @Post('transfers')
+  @HttpCode(200)
+  @UseGuards(SettlementEnabledGuard, CsrfGuard, AdminGuard, SuperAdminRoleGuard)
+  record(@Req() req: ScopedAdminRequest, @Body() body: unknown) {
+    return this.transfers.record(actorOf(req), body);
+  }
+
+  /** Undoes a recorded transfer with a reversal row (the transfer stays in the history). */
+  @Post('transfers/:id/reverse')
+  @HttpCode(200)
+  @UseGuards(SettlementEnabledGuard, CsrfGuard, AdminGuard, SuperAdminRoleGuard)
+  reverse(@Req() req: ScopedAdminRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.transfers.reverse(actorOf(req), id, body);
+  }
+}
