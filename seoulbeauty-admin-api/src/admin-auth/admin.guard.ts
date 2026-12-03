@@ -446,6 +446,18 @@ export class PaymentsFeesEnabledGuard implements CanActivate {
   }
 }
 
+/** Settlement (A held -> B pending settlement -> C transferred): fee periods with an end date, the nightly move and the settlement routes. Needs the fee switch as well. Only the exact value "1" turns it on. */
+export const settlementEnabled = (): boolean => paymentsFeesEnabled() && process.env.ADMIN_SETTLEMENT === '1';
+
+/** With ADMIN_SETTLEMENT off the settlement routes answer 404 as if they did not exist. */
+@Injectable()
+export class SettlementEnabledGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!adminPanelEnabled() || !settlementEnabled()) throw new NotFoundException({ error: 'not_found' });
+    return true;
+  }
+}
+
 /** Registering a hospital by a super admin (/v1/hospital-apply*). Independent of the hospital switches; needs the write user and the upload folder. Only the exact value "1" turns it on. */
 export const hospitalApplyEnabled = (): boolean => process.env.ADMIN_HOSPITAL_APPLY_ENABLED === '1';
 

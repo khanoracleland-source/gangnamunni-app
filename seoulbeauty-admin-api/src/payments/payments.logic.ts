@@ -49,7 +49,7 @@ export const FEE_RECORDED_SQL = "(p.pay_method IS NOT NULL AND p.pay_method <> '
  * exist until the points system is deployed, and a missing column must not break the payments screen. Off = 0 points.
  */
 const POINTS_ON = process.env.ADMIN_PAYMENTS_POINTS === '1';
-const POINTS_SQL = POINTS_ON ? 'COALESCE(p.points_used, 0)' : '0';
+export const POINTS_SQL = POINTS_ON ? 'COALESCE(p.points_used, 0)' : '0';
 const FEE_NET_SQL = 'GREATEST(0, CAST(p.fee_amount AS SIGNED) - ((CAST(p.refunded_amount AS SIGNED) * CAST(p.fee_rate_bp AS SIGNED)) DIV 10000))';
 const FEE_ROW_SQL = `CASE WHEN p.status = 'refunded' THEN 0 ELSE ${FEE_NET_SQL} END`;
 const SETTLE_ROW_SQL = `CASE WHEN p.status = 'refunded' THEN 0 ELSE (CAST(p.amount AS SIGNED) - CAST(p.refunded_amount AS SIGNED)) - ${FEE_NET_SQL} + CAST(${POINTS_SQL} AS SIGNED) END`;

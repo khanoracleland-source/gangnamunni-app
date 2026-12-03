@@ -1,10 +1,12 @@
 import { BadRequestException, ConflictException, NotFoundException, Inject, Injectable, Logger, Optional, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
+import { settlementEnabled } from '../admin-auth/admin.guard';
 import { DB, Db, DB_RW, RwDb, RwDbProvider } from '../db/db.module';
 import { isMissingObject } from '../hospitals/hospitals.treatments.logic';
-import { FEE_METHODS, FeeMethod, orderError, parseFeeBody, rateAt, removable } from './payment-fees.logic';
+import { FEE_METHODS, FeeMethod, feeExpiryAlerts, orderError, parseAlertDays, parseFeeBody, rateAt, removable } from './payment-fees.logic';
 import { seoulToday } from './payments.logic';
 
-export interface FeeRateItem { id: number; payMethod: FeeMethod; rateBp: number; effectiveFrom: string; createdByName: string; createdAt: string }
+/** `validUntil` is present only with ADMIN_SETTLEMENT=1. */
+export interface FeeRateItem { id: number; payMethod: FeeMethod; rateBp: number; effectiveFrom: string; createdByName: string; createdAt: string; validUntil?: string | null }
 export interface FeeActor { id: number; username: string; role: string }
 
 const LIST_LIMIT = 200;
@@ -16,6 +18,7 @@ const isBusy = (e: { code?: string; errno?: number }): boolean => ['ER_LOCK_DEAD
 const toItem = (r: Record<string, unknown>): FeeRateItem => ({
   id: Number(r.id), payMethod: String(r.pay_method) as FeeMethod, rateBp: Number(r.rate_bp), effectiveFrom: String(r.effective_from).slice(0, 10),
   createdByName: String(r.created_by_name ?? ''), createdAt: String(r.created_at ?? ''),
+  ...(r.valid_until === undefined ? {} : { validUntil: r.valid_until === null ? null : String(r.valid_until).slice(0, 10) }),
 });
 
 /** Payment fee rates (gangnamunni_payment_fee_rates). Rows are only ever added: a change is a new row with a later start date. */
@@ -28,7 +31,7 @@ export class PaymentFeesService {
     let rows: Record<string, unknown>[] = [];
     try {
       const [r] = (await this.ro.query(
-        'SELECT id, pay_method, rate_bp, effective_from, created_by_name, created_at FROM gangnamunni_payment_fee_rates ORDER BY effective_from DESC, id DESC LIMIT ?', [LIST_LIMIT])) as any;
+        `SELECT id, pay_method, rate_bp, effective_from, ${settlementEnabled() ? 'valid_until, ' : ''}created_by_name, created_at FROM gangnamunni_payment_fee_rates ORDER BY effective_from DESC, id DESC LIMIT ?`, [LIST_LIMIT])) as any;
       rows = Array.isArray(r) ? r : [];
     } catch (e) {
       if (isMissingObject(e)) { this.log.warn(`fee rate table unavailable: ${(e as { code?: string })?.code}`); throw new ServiceUnavailableException({ error: 'payments_unavailable' }); }
@@ -41,12 +44,15 @@ export class PaymentFeesService {
       const from = bp === null ? null : items.filter((i) => i.payMethod === m && i.effectiveFrom <= today).map((i) => i.effectiveFrom).sort().pop() ?? null;
       return [m, bp === null ? null : { rateBp: bp, effectiveFrom: from }];
     }));
-    return { methods: FEE_METHODS, today, current, items };
+    // Settlement: methods whose confirmed period is about to end (or has ended) with no later rate entered. Super admins only (the fee page is theirs).
+    const alerts = settlementEnabled() && showAuthors ? feeExpiryAlerts(items, today, parseAlertDays(process.env.ADMIN_FEE_ALERT_DAYS)) : undefined;
+    return { methods: FEE_METHODS, today, current, items, ...(alerts ? { alerts } : {}) };
   }
 
   async create(actor: FeeActor, body: unknown): Promise<{ item: FeeRateItem }> {
     const today = seoulToday();
-    const parsed = parseFeeBody(body, today);
+    const withEnd = settlementEnabled();
+    const parsed = parseFeeBody(body, today, withEnd);
     if (!parsed.ok) throw new BadRequestException({ error: 'validation', errors: parsed.errors });
     const plan = parsed.plan;
     const pool: RwDb | null = this.rw?.get() ?? null;
@@ -60,12 +66,16 @@ export class PaymentFeesService {
       const why = orderError(latest, plan.effectiveFrom, today);
       if (why) { await conn.rollback(); throw new UnprocessableEntityException({ error: 'validation', errors: { effectiveFrom: why } }); }
       const [ins] = (await conn.query(
-        'INSERT INTO gangnamunni_payment_fee_rates (pay_method, rate_bp, effective_from, created_by, created_by_name) VALUES (?, ?, ?, ?, ?)',
-        [plan.payMethod, plan.rateBp, plan.effectiveFrom, actor.id, actor.username.slice(0, 191)])) as any;
+        withEnd
+          ? 'INSERT INTO gangnamunni_payment_fee_rates (pay_method, rate_bp, effective_from, valid_until, created_by, created_by_name) VALUES (?, ?, ?, ?, ?, ?)'
+          : 'INSERT INTO gangnamunni_payment_fee_rates (pay_method, rate_bp, effective_from, created_by, created_by_name) VALUES (?, ?, ?, ?, ?)',
+        withEnd
+          ? [plan.payMethod, plan.rateBp, plan.effectiveFrom, plan.validUntil ?? null, actor.id, actor.username.slice(0, 191)]
+          : [plan.payMethod, plan.rateBp, plan.effectiveFrom, actor.id, actor.username.slice(0, 191)])) as any;
       await conn.commit();
       // Audit: the row itself (who, when) stays in the table; the log carries the same facts. Rates are not secret.
-      this.log.log(`fee rate added: admin=${actor.id} role=${actor.role} method=${plan.payMethod} rate_bp=${plan.rateBp} from=${plan.effectiveFrom}`);
-      return { item: { id: Number(ins?.insertId) || 0, payMethod: plan.payMethod, rateBp: plan.rateBp, effectiveFrom: plan.effectiveFrom, createdByName: actor.username, createdAt: '' } };
+      this.log.log(`fee rate added: admin=${actor.id} role=${actor.role} method=${plan.payMethod} rate_bp=${plan.rateBp} from=${plan.effectiveFrom}${plan.validUntil ? ` until=${plan.validUntil}` : ''}`);
+      return { item: { id: Number(ins?.insertId) || 0, payMethod: plan.payMethod, rateBp: plan.rateBp, effectiveFrom: plan.effectiveFrom, ...(withEnd ? { validUntil: plan.validUntil ?? null } : {}), createdByName: actor.username, createdAt: '' } };
     } catch (e) {
       if (conn) await conn.rollback().catch(() => undefined);
       const err = e as { code?: string; errno?: number; message?: string };
