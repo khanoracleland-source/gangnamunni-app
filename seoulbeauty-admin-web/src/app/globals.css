@@ -5218,10 +5218,14 @@ dialog.dialog.st-dialog { width: min(480px, calc(100% - 24px)); }
 .st-fpanel .st-hosp { flex: 0 1 320px; min-width: 200px; }
 .st-fpanel .st-w-date { width: 170px; }
 .st-fpanel .st-w-sort { width: 260px; max-width: 100%; }
-.st-fpanel__sp { flex: 1 1 0; }
+/* A panel in two rows: when (dates, hospital), then what and in which order. Each row wraps by itself. */
+.st-fpanel__row { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: 16px; min-width: 0; }
+.st-fpanel__row .st-hosp { flex-grow: 1; }
+.st-fpanel .btn { min-height: 44px; }
+.st-fpanel__end { margin-left: auto; }
 .st-fpanel__note { display: flex; gap: 6px; align-items: center; width: 100%; margin: -4px 0 0; font-size: 12px; color: var(--muted); }
 .st-seg { display: inline-flex; border: 1px solid var(--control-line); border-radius: var(--r-sm); overflow: hidden; background: var(--surface); }
-.st-seg button { min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.st-seg button { min-height: 42px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .st-seg button + button { border-left: 1px solid var(--control-line); }
 .st-seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
 .st-eq { display: flex; align-items: stretch; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -5273,7 +5277,6 @@ dialog.dialog.st-dialog { width: min(480px, calc(100% - 24px)); }
   .st-eq__c + .st-eq__c { border-left: 1px solid var(--line); }
 }
 @media (max-width: 920px) {
-  .st-fpanel .st-w-sort, .st-fpanel .st-w-date { width: 100%; flex: 1 1 100%; }
-  .st-fpanel__sp { display: none; }
+  .st-fpanel .st-w-sort, .st-fpanel .st-w-date, .st-fpanel__row > .field { width: 100%; flex: 1 1 100%; }
 }
 .st-stack { display: flex; flex-direction: column; gap: 20px; }

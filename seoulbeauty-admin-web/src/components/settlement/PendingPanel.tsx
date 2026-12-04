@@ -75,27 +75,30 @@ export default function PendingPanel({ me, onChanged }: { me: Me; onChanged: () 
   return (
     <section className="st-stack st-pending" aria-busy={loading}>
       <form className="st-fpanel" role="search" aria-label={t("st.pending.range")} onSubmit={(e) => e.preventDefault()}>
-        <QuickRange from={from} to={to} onPick={(r) => { setFrom(r.from); setTo(r.to); }} labels={[t("st.range.this"), t("st.range.last")]} group={t("st.range.group")} ranges={ranges} />
-        <label className="field st-w-date"><span className="field__label">{t("st.pending.from")}</span>
-          <input className="input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="field st-w-date"><span className="field__label">{t("st.pending.to")}</span>
-          <input className="input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        {!own ? <div className="st-hosp"><HospitalCombo hospitals={hospitalOptions} value={hospitalId} onChange={setHospitalId} allLabel={t("st.hospital.all")} label={t("st.hospital")} /></div> : null}
-        <label className="field"><span className="field__label">{t("st.pending.filter")}</span>
-          <select className="sel sel--field" value={filter} onChange={(e) => setFilter(e.target.value as PendingFilter)}>
-            <option value="balance">{t("st.pending.filter.balance")}</option>
-            <option value="all">{t("st.pending.filter.all")}</option>
-          </select>
-        </label>
-        <span className="st-fpanel__sp" />
-        <label className="field st-w-sort"><span className="field__label">{t("st.held.sort")}</span>
-          <select className="sel sel--field" value={`${sort}:${dir}`} onChange={(e) => { const [x, d] = e.target.value.split(":"); setSort(x as PendingSort); setDir(d as Dir); }}>
-            {options.map(([x, d]) => <option key={`${x}:${d}`} value={`${x}:${d}`}>{t(`st.so.pending.${x}.${d}` as never)}</option>)}
-          </select>
-        </label>
-        <button type="button" className="btn btn--ghost" disabled={!dirty} onClick={reset}>{t("st.pending.reset")}</button>
+        <div className="st-fpanel__row">
+          <QuickRange from={from} to={to} onPick={(r) => { setFrom(r.from); setTo(r.to); }} labels={[t("st.range.this"), t("st.range.last")]} group={t("st.range.group")} ranges={ranges} />
+          <label className="field st-w-date"><span className="field__label">{t("st.pending.from")}</span>
+            <input className="input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <label className="field st-w-date"><span className="field__label">{t("st.pending.to")}</span>
+            <input className="input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          </label>
+          {!own ? <div className="st-hosp"><HospitalCombo hospitals={hospitalOptions} value={hospitalId} onChange={setHospitalId} allLabel={t("st.hospital.all")} label={t("st.hospital")} /></div> : null}
+        </div>
+        <div className="st-fpanel__row">
+          <label className="field"><span className="field__label">{t("st.pending.filter")}</span>
+            <select className="sel sel--field" value={filter} onChange={(e) => setFilter(e.target.value as PendingFilter)}>
+              <option value="balance">{t("st.pending.filter.balance")}</option>
+              <option value="all">{t("st.pending.filter.all")}</option>
+            </select>
+          </label>
+          <label className="field st-w-sort"><span className="field__label">{t("st.held.sort")}</span>
+            <select className="sel sel--field" value={`${sort}:${dir}`} onChange={(e) => { const [x, d] = e.target.value.split(":"); setSort(x as PendingSort); setDir(d as Dir); }}>
+              {options.map(([x, d]) => <option key={`${x}:${d}`} value={`${x}:${d}`}>{t(`st.so.pending.${x}.${d}` as never)}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn--ghost st-fpanel__end" disabled={!dirty} onClick={reset}>{t("st.pending.reset")}</button>
+        </div>
         <p className="st-fpanel__note"><InfoIcon size={14} />{t("st.pending.rangeHint")}</p>
       </form>
       {problem ? <Notice tone="warn" icon="alert">{t("st.pending.rangeProblem")}</Notice> : null}
