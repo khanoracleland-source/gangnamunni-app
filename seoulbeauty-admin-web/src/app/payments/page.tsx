@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import PaymentsPage from "@/components/payments/PaymentsPage";
+import SettlementPage from "@/components/settlement/SettlementPage";
 
-export const metadata: Metadata = { title: "예약 결제" };
+export const metadata: Metadata = { title: "정산 관리" };
 
-// Prerendered: the page is only a frame with no data (every number is fetched in the browser with the admin's own
-// session cookie), so the router can load it before the click. Its Cache-Control stays private, no-store (next.config.ts headers), so no shared cache keeps an old page after a redeploy.
-
+// A frame with no data: every number is fetched in the browser with the admin's own session cookie.
 export default function Page() {
   return (
     <Suspense fallback={null}>
-      <PaymentsPage />
+      <SettlementPage />
     </Suspense>
   );
 }

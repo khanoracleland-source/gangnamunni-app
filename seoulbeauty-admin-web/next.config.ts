@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The settlement page moved to /payments; its old address keeps working (the query string travels along).
+  async redirects() {
+    return [{ source: "/payments/settlement", destination: "/payments", permanent: false }];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_BASE}/:path*` }];
   },

@@ -5192,7 +5192,7 @@ dialog.dialog.st-dialog { width: min(480px, calc(100% - 24px)); }
 .st-page { display: flex; flex-direction: column; gap: 20px; }
 .st-page .input, .st-page .sel--field { min-height: 44px; }
 .st-page .btn--sm { min-height: 44px; }
-.st-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.st-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
 .st-head__r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .st-role { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); font-size: 13px; font-weight: 600; }
 .st-flow { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr) 150px minmax(0, 1fr); align-items: stretch; }

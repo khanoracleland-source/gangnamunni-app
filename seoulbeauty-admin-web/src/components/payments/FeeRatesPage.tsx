@@ -133,7 +133,7 @@ function RatesBody({ data, onChanged }: { data: FeeRates; onChanged: () => void 
 
   return (
     <div className="pay-page">
-      <p><Link href="/payments" className="btn btn--ghost btn--sm"><Icon name="chevron" size={14} />{t("pay.rates.back")}</Link>{data.endDates ? <> <Link href="/payments/settlement" className="btn btn--ghost btn--sm">{t("st.fee.settlementLink")}</Link></> : null}</p>
+      <p><Link href="/payments" className="btn btn--ghost btn--sm"><Icon name="chevron" size={14} />{t("pay.rates.back")}</Link></p>
       <p className="muted">{t("pay.rates.rule")}</p>
       {data.alerts.map((a) => (
         <Notice key={a.payMethod} tone="warn" icon="alert">

@@ -12,7 +12,6 @@ import { ErrorScreen, ForbiddenScreen, LoadingScreen, RedirectingScreen, type Er
 import { fetchMe, fetchSummary, type Admin, type DashboardSummary, type Features } from "@/lib/api";
 import { REFRESH_INTERVAL_MS, loginUrl } from "@/lib/config";
 import { formatClock, formatNumber, formatPercent, percentOf } from "@/lib/format";
-import { dayBefore, todayIso } from "@/lib/bookings";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
 
@@ -259,17 +258,16 @@ function SummaryView({ summary, period, features, onHelp }: { summary: Dashboard
   const cancelRate = percentOf(b.cancelled, b.count);
 
   // Each card opens the page that holds its numbers, narrowed the way the card counts them (the same window and statuses).
+  // The money cards open the settlement page, which has no date window of its own.
   const win = `created_days=${days}`;
-  const today = todayIso();
-  const paidRange = `from=${dayBefore(today, days)}&to=${today}`;
   const link = (on: boolean | undefined, href: string): string | undefined => (on ? href : undefined);
   const hrefs = {
     bookCount: link(features?.bookings, `/bookings?${win}`),
-    bookAmount: link(features?.payments, `/payments?${paidRange}`),
+    bookAmount: link(features?.payments, "/payments"),
     bookCancel: link(features?.bookings, `/bookings?${win}&status_group=cancelled`),
     bookPending: link(features?.bookings, `/bookings?${win}&status=pending`),
-    bookPaid: link(features?.payments, `/payments?${paidRange}`),
-    bookRefund: link(features?.payments, `/payments?${paidRange}`),
+    bookPaid: link(features?.payments, "/payments"),
+    bookRefund: link(features?.payments, "/payments"),
     consult: link(features?.consultations, `/consultations?${win}`),
     general: link(features?.members, "/members"),
     doctors: link(features?.doctors, "/doctors"),

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import AdminShell from "../AdminShell";
@@ -125,7 +124,6 @@ function Board({ me }: { me: Me }) {
   return (
     <div className="st-page">
       <div className="st-head">
-        <Link href="/payments" className="btn btn--ghost btn--sm">{t("st.back")}</Link>
         <div className="st-head__r">
           <span className="st-role" role="status"><span className="sr-only">{t("st.role.as")}</span>{t(`role.${me.admin.role}` as never)}</span>
           {me.admin.role === "super_admin" ? <FeeLink /> : null}

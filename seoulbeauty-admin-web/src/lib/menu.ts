@@ -141,8 +141,11 @@ const MENU: MenuGroup[] = [
   },
 ];
 
-/** Pages that exist in this panel once the server has switched them on: menu key -> route (without basePath). */
-const FEATURE_ROUTES: Record<"hospitals" | "doctors" | "treatments" | "treatmentUnits" | "hospitalApply" | "admins" | "bookings" | "consultations" | "payments" | "members" | "points" | "notifications", { key: string; href: string }> = {
+/**
+ * Pages that exist in this panel once the server has switched them on: menu key -> route (without basePath).
+ * `label`: the page's name here when it differs from the old panel's (the old name stays while the item opens the old page).
+ */
+const FEATURE_ROUTES: Record<"hospitals" | "doctors" | "treatments" | "treatmentUnits" | "hospitalApply" | "admins" | "bookings" | "consultations" | "payments" | "members" | "points" | "notifications", { key: string; href: string; label?: Label }> = {
   hospitals: { key: "hospitals", href: "/hospitals" },
   doctors: { key: "doctors", href: "/doctors" },
   hospitalApply: { key: "hospital_apply", href: "/hospital-apply" },
@@ -151,7 +154,7 @@ const FEATURE_ROUTES: Record<"hospitals" | "doctors" | "treatments" | "treatment
   admins: { key: "admin_accounts", href: "/admins" },
   bookings: { key: "bookings", href: "/bookings" },
   consultations: { key: "consultations", href: "/consultations" },
-  payments: { key: "booking_revenue", href: "/payments" },
+  payments: { key: "booking_revenue", href: "/payments", label: L("정산 관리", "Settlement") },
   members: { key: "members", href: "/members" },
   points: { key: "points", href: "/points" },
   notifications: { key: "send_notification", href: "/notifications" },
@@ -165,10 +168,10 @@ const FEATURE_ROUTES: Record<"hospitals" | "doctors" | "treatments" | "treatment
  * Before the viewer is known (features and scope are null) the menu is the full one with every switch off.
  */
 export function buildMenu(features: Features | null, scope: Scope | null): MenuGroup[] {
-  const routes = new Map<string, string>();
+  const routes = new Map<string, { href: string; label?: Label }>();
   if (features) {
     for (const name of Object.keys(FEATURE_ROUTES) as (keyof typeof FEATURE_ROUTES)[]) {
-      if (features[name]) routes.set(FEATURE_ROUTES[name].key, FEATURE_ROUTES[name].href);
+      if (features[name]) routes.set(FEATURE_ROUTES[name].key, FEATURE_ROUTES[name]);
     }
   }
   const showArchive = features?.archive === true && scope === "all";
@@ -178,8 +181,8 @@ export function buildMenu(features: Features | null, scope: Scope | null): MenuG
   const groups = MENU.map((group) => ({
     ...group,
     items: group.items.filter((item) => (item.requires !== "archive" || showArchive) && (item.requires !== "moderation" || showModeration) && (item.requires !== "banners" || showBanners) && (item.requires !== "categoryBoard" || showCategoryBoard)).map((item): MenuItem => {
-      const href = routes.get(item.key);
-      return href ? { ...item, status: "new", href } : item;
+      const route = routes.get(item.key);
+      return route ? { ...item, status: "new", href: route.href, label: route.label ?? item.label } : item;
     }),
   }));
   if (scope !== "own") return groups;
