@@ -27,6 +27,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
 import { AppAuthModule } from './app-auth/app-auth.module';
 import { PushTokenModule } from './push-token/push-token.module';
 import { SignupFunnelModule } from './signup-funnel/signup-funnel.module';
+import { HospitalApplyModule } from './hospital-apply/hospital-apply.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -38,6 +39,7 @@ import { HealthController } from './health/health.controller';
     AppAuthModule,
     PushTokenModule,
     SignupFunnelModule,
+    HospitalApplyModule,
     HospitalsModule,
     WishlistModule,
     ConsultationsModule,

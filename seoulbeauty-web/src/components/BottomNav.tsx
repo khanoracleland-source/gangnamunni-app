@@ -22,8 +22,8 @@ const items = [
   { next: "/mypage", label: "마이페이지", on: myOn, off: myOff },
 ] as const;
 
-/** Design part 02 (login / sign-up / password), 07-01 설정 / 07-06 이용약관 and 07-09 탈퇴 완료 have no tab bar. */
-const NO_NAV = ["/booking", "/login", "/register", "/register-terms", "/password-lost", "/password-reset", "/mypage/settings", "/mypage/withdraw/done", "/terms", "/community/write"];
+/** Design part 02 (login / sign-up / password), 07-01 설정 / 07-06 이용약관, 07-09 탈퇴 완료 and the hospital application page (병원 입점 안내) have no tab bar. */
+const NO_NAV = ["/booking", "/login", "/register", "/register-terms", "/password-lost", "/password-reset", "/mypage/settings", "/mypage/withdraw/done", "/terms", "/community/write", "/apply"];
 
 /** A text field is being edited (the on-screen keyboard is up). Pickers (select, date, time, ...) and non-text inputs do not raise a keyboard. */
 const NO_KEYBOARD = ["checkbox", "radio", "file", "button", "submit", "reset", "range", "color", "image", "hidden", "date", "time", "datetime-local", "month", "week"];

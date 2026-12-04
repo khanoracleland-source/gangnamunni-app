@@ -407,6 +407,13 @@ export type NotificationSettings = Record<SettingKey, number>;
 export interface PointLog { id: number; kind: "earn" | "use"; type: string; label: string; reason: string; meta: string; amount: number; balance: number | null }
 export type MyPointsData = { visible: false } | { visible: true; balance: number; expiry: { date: string; amount: number } | null; monthEarn: number; monthUse: number; logs: PointLog[]; hasMore: boolean };
 
+/** POST /v1/hospital-apply — 병원 입점 신청서 (public). `website` is the hidden field a person leaves empty. */
+export interface HospitalApplyInput {
+  hospitalName: string; department: string; sido: string; addressDetail: string; manager: string; phone: string; email: string; memo: string;
+  privacyAgree: boolean; website: string;
+}
+export interface HospitalApplySummary { hospitalName: string; department: string; sido: string; manager: string; phone: string }
+
 export const api = {
   home: (ctx?: ServerCtx) => get<HomeData>("/v1/home", undefined, ctx),
   wishlist: (id: number) => get<WishlistState>(`/v1/wishlist/hospitals/${id}`),
@@ -449,6 +456,7 @@ export const api = {
   socialRegister: (b: { name: string; email: string; agreeTerms: boolean; agreePrivacy: boolean }) => send<{ success: boolean; loggedIn: boolean }>("POST", "/v1/auth/social/register", b, 60000),
   /** signed-in member who forgot the current password: mails the 12-character temporary password to their own e-mail */
   sendTempPassword: () => send<{ success: boolean; sent: boolean }>("POST", "/v1/account/password/temp", {}, 30000),
+  hospitalApply: (b: HospitalApplyInput) => send<{ success: boolean; summary: HospitalApplySummary | null }>("POST", "/v1/hospital-apply", b, 20000),
   passwordLost: (email: string) => send<{ success: boolean; requestId: string }>("POST", "/v1/auth/password-lost", { email }, 30000),
   passwordResetVerify: (email: string, temporaryPassword: string) => send<{ success: boolean; ticket: string }>("POST", "/v1/auth/password-reset/verify", { email, temporaryPassword }, 30000),
   passwordResetConfirm: (ticket: string, password: string) => send<{ success: boolean }>("POST", "/v1/auth/password-reset/confirm", { ticket, password }, 30000),

@@ -98,6 +98,9 @@ GRANT INSERT, DELETE, UPDATE (photo_urls, photo_consent) ON hms_saas.gangnamunni
 GRANT INSERT, DELETE, UPDATE (photo_urls, photo_consent) ON hms_saas.gangnamunni_progress_entries TO 'sb_api_ro'@'localhost';
 FLUSH PRIVILEGES;
 SHOW GRANTS FOR 'sb_api_ro'@'127.0.0.1';
+-- 병원 입점 신청서 (POST /v1/hospital-apply, HOSPITAL_APPLY_ENABLED=1): a new row with status 'pending'
+GRANT INSERT (name, phone, contact_phone, email, contact_name, address, categories, description, applied_by, applied_at, status, is_active, ad_grade, is_demo, created_at) ON hms_saas.gangnamunni_hospitals TO 'sb_api_ro'@'127.0.0.1';
+GRANT INSERT (name, phone, contact_phone, email, contact_name, address, categories, description, applied_by, applied_at, status, is_active, ad_grade, is_demo, created_at) ON hms_saas.gangnamunni_hospitals TO 'sb_api_ro'@'localhost';
 ```
 Every new writing endpoint must add its table here (and nothing broader).
 
