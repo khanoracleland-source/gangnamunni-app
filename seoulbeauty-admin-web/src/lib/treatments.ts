@@ -11,7 +11,7 @@ export const DESCRIPTION_PREVIEW_LENGTH = 50;
 export const TREATMENT_TABS = ["treatments", "categories", "conflicts"] as const;
 export type TreatmentsTab = (typeof TREATMENT_TABS)[number];
 
-export const TREATMENT_SORT_KEYS = ["order", "hashtag", "name", "category", "duration", "recovery", "price", "aliases", "hospitals", "active"] as const;
+export const TREATMENT_SORT_KEYS = ["order", "image", "hashtag", "name", "category", "duration", "recovery", "price", "aliases", "hospitals", "active"] as const;
 export type TreatmentSortKey = (typeof TREATMENT_SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
 
@@ -79,13 +79,20 @@ export function filterTreatments(items: TreatmentItem[], query: Pick<TreatmentsQ
   });
 }
 
+/** Has the treatment a default detail image stored? */
+export const hasDefaultImage = (item: TreatmentItem): boolean => item.defaultImageUrl !== null;
+
+/** How many of the treatments have no default detail image. */
+export const countWithoutImage = (items: TreatmentItem[]): number => items.filter((item) => !hasDefaultImage(item)).length;
+
 const collator = new Intl.Collator("ko", { numeric: true, sensitivity: "base" });
 const byText = (a: string, b: string): number => collator.compare(a, b);
 const byNumber = (a: number, b: number): number => a - b;
 
 /**
  * A new array in the asked order. "order" is the stored order (the order the server sent); every other key is
- * compared on its own field, ties keep the stored order so the result is stable.
+ * compared on its own field, ties keep the stored order so the result is stable. "image" ascending puts the
+ * treatments without a default detail image first.
  */
 export function sortTreatments(items: TreatmentItem[], sort: TreatmentSortKey, dir: SortDir): TreatmentItem[] {
   if (sort === "order" && dir === "asc") return items.slice();
@@ -94,6 +101,8 @@ export function sortTreatments(items: TreatmentItem[], sort: TreatmentSortKey, d
     switch (sort) {
       case "order":
         return 0;
+      case "image":
+        return byNumber(hasDefaultImage(a) ? 1 : 0, hasDefaultImage(b) ? 1 : 0);
       case "hashtag":
         return byText(a.hashtag, b.hashtag);
       case "name":

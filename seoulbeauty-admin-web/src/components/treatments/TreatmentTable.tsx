@@ -8,13 +8,14 @@ import type { TreatmentItem } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/locale";
-import { descriptionPreview, hospitalsOfTreatmentHref, imageUrl, priceRange, type SortDir, type TreatmentSortKey } from "@/lib/treatments";
+import { descriptionPreview, hasDefaultImage, hospitalsOfTreatmentHref, imageUrl, priceRange, type SortDir, type TreatmentSortKey } from "@/lib/treatments";
 
-type Column = { key: TreatmentSortKey; label: MessageKey; className: string; numeric?: boolean };
+type Column = { key: TreatmentSortKey; label: MessageKey; className: string; numeric?: boolean; title?: MessageKey };
 
 const COLUMNS: readonly Column[] = [
   { key: "order", label: "tm.col.order", className: "tm__c-order" },
   { key: "hashtag", label: "tm.col.hashtag", className: "tm__c-hashtag" },
+  { key: "image", label: "tm.col.image", className: "tm__c-img", title: "tm.col.imageTitle" },
   { key: "name", label: "tm.col.name", className: "tbl__name tm__c-name" },
   { key: "category", label: "tm.col.category", className: "tm__c-cat" },
   { key: "duration", label: "tm.col.duration", className: "tm__c-num tm__c-duration", numeric: true },
@@ -45,16 +46,20 @@ type Props = {
   dir: SortDir;
   onSort: (key: TreatmentSortKey) => void;
   onAliases: (item: TreatmentItem) => void;
+  /** The database stores default detail images: the image column (it sorts) and the "none" mark are shown. */
+  hasImages: boolean;
   actions?: RowActions;
 };
 
 /**
  * The treatment list: a dense table from 900px up (every column heading sorts), one card per treatment below.
+ * The default detail image has its own column in the table and sits beside the name on the card.
  * Below 900px the cells become blocks, so their table roles are written out to keep them a table for assistive
  * technology, and each cell carries its column name in data-label (drawn by CSS).
  */
-export default function TreatmentTable({ rows, sort, dir, onSort, onAliases, actions }: Props) {
+export default function TreatmentTable({ rows, sort, dir, onSort, onAliases, hasImages, actions }: Props) {
   const t = useT();
+  const columns = hasImages ? COLUMNS : COLUMNS.filter((col) => col.key !== "image");
   const selectedCount = actions ? rows.filter((r) => actions.selected.has(r.id)).length : 0;
   const allSelected = rows.length > 0 && selectedCount === rows.length;
   return (
@@ -75,10 +80,10 @@ export default function TreatmentTable({ rows, sort, dir, onSort, onAliases, act
               />
             </th>
           ) : null}
-          {COLUMNS.map((col) => {
+          {columns.map((col) => {
             const sorted = sort === col.key;
             return (
-              <th key={col.key} role="columnheader" scope="col" className={col.className} aria-sort={sorted ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+              <th key={col.key} role="columnheader" scope="col" className={col.className} title={col.title ? t(col.title) : undefined} aria-sort={sorted ? (dir === "asc" ? "ascending" : "descending") : "none"}>
                 <button type="button" className={col.numeric ? "tm__sort tm__sort--num" : "tm__sort"} onClick={() => onSort(col.key)} aria-label={t("tm.sort.of", { name: t(col.label) })}>
                   <span>{t(col.label)}</span>
                   <Icon name="chevronUp" size={12} className={sorted ? (dir === "asc" ? "tm__sort-icon is-asc" : "tm__sort-icon is-desc") : "tm__sort-icon"} />
@@ -96,6 +101,7 @@ export default function TreatmentTable({ rows, sort, dir, onSort, onAliases, act
             item={item}
             position={index + 1}
             onAliases={onAliases}
+            hasImages={hasImages}
             actions={actions}
             first={actions?.canMove ? rows.findIndex((r) => r.categoryId === item.categoryId) === index : false}
             last={actions?.canMove ? rows.map((r) => r.categoryId).lastIndexOf(item.categoryId) === index : false}
@@ -114,9 +120,28 @@ function RowImage({ src }: { src: string | null }) {
   return <img src={src} alt="" width={44} height={44} loading="lazy" onError={() => setBroken(true)} />;
 }
 
-function Row({ item, position, onAliases, actions, first, last }: { item: TreatmentItem; position: number; onAliases: (item: TreatmentItem) => void; actions?: RowActions; first: boolean; last: boolean }) {
+/** The default detail image of a treatment; with `mark`, a treatment that has none shows the "none" mark instead of the placeholder. */
+function Thumb({ item, mark, card }: { item: TreatmentItem; mark: boolean; card: boolean }) {
   const t = useT();
   const image = imageUrl(item.defaultImageUrl);
+  const base = card ? "tm__img tm__img--card" : "tm__img";
+  if (mark && !hasDefaultImage(item)) {
+    return (
+      <span className={`${base} tm__img--none`} title={t("tm.img.noneLabel")}>
+        <span className="sr-only">{t("tm.col.image")} </span>
+        {t("tm.img.none")}
+      </span>
+    );
+  }
+  return (
+    <span className={base}>
+      <RowImage key={image} src={image} />
+    </span>
+  );
+}
+
+function Row({ item, position, onAliases, hasImages, actions, first, last }: { item: TreatmentItem; position: number; onAliases: (item: TreatmentItem) => void; hasImages: boolean; actions?: RowActions; first: boolean; last: boolean }) {
+  const t = useT();
   const preview = descriptionPreview(item.description);
   const price = priceRange(item.avgPriceMin, item.avgPriceMax);
   // Recovery of 0 days is shown as a dash, in the table and on the card alike.
@@ -144,11 +169,14 @@ function Row({ item, position, onAliases, actions, first, last }: { item: Treatm
       <td role="cell" className="tm__c-hashtag" data-label={t("tm.col.hashtag")}>
         <span className="tm__hashtag" title={item.hashtag}>{item.hashtag || "—"}</span>
       </td>
+      {hasImages ? (
+        <td role="cell" className="tm__c-img">
+          <Thumb item={item} mark card={false} />
+        </td>
+      ) : null}
       <td role="cell" className="tbl__name tm__c-name">
         <span className="tm__namebox">
-        <span className="tm__img">
-          <RowImage key={image} src={image} />
-        </span>
+        <Thumb item={item} mark={hasImages} card={hasImages} />
         <span className="tm__name">
           <span className="tm__name-text" translate="no" title={item.name}>{item.name}</span>
           <span className="tm__name-tag" translate="no">{item.hashtag}</span>

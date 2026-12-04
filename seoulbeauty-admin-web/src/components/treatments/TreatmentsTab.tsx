@@ -18,6 +18,7 @@ import {
   SEARCH_MAX_LENGTH,
   TREATMENT_SORT_KEYS,
   countByCategory,
+  countWithoutImage,
   deriveStats,
   filterTreatments,
   hasTreatmentFilters,
@@ -41,6 +42,7 @@ const STAT_CARDS: readonly { key: ActiveFilter; label: MessageKey; note: Message
 
 export const SORT_LABELS: Record<TreatmentSortKey, MessageKey> = {
   order: "tm.col.order",
+  image: "tm.col.image",
   hashtag: "tm.col.hashtag",
   name: "tm.col.name",
   category: "tm.col.category",
@@ -68,7 +70,12 @@ export default function TreatmentsTab({ data, query, canWrite, canImages, refres
 
   const stats = useMemo(() => deriveStats(data.items, data.categories), [data]);
   const perCategory = useMemo(() => countByCategory(data.items), [data]);
-  const rows = useMemo(() => sortTreatments(filterTreatments(data.items, query, active), query.sort, query.dir), [data, query, active]);
+  // Without the image column in the database there is nothing to tell apart, so that order falls back to the stored one.
+  const hasImages = data.schema.defaultImage;
+  const sort: TreatmentSortKey = query.sort === "image" && !hasImages ? "order" : query.sort;
+  const rows = useMemo(() => sortTreatments(filterTreatments(data.items, query, active), sort, query.dir), [data, query, active, sort]);
+  const withoutImage = useMemo(() => countWithoutImage(rows), [rows]);
+  const imageNote = query.dir === "desc" ? t("tm.list.imageLast") : withoutImage > 0 ? t("tm.list.imageFirst", { n: formatNumber(withoutImage) }) : t("tm.list.imageAll");
   const filtered = hasTreatmentFilters(query, active);
   const categoryChips = data.categories.filter((c) => c.isActive || c.id === query.cat);
   const selectedCategory = data.categories.find((c) => c.id === query.cat) ?? null;
@@ -76,7 +83,7 @@ export default function TreatmentsTab({ data, query, canWrite, canImages, refres
   const aliasesOf = data.items.find((i) => i.id === aliasesId) ?? null;
   // Only treatments that are on screen count as selected, so a filter never leaves hidden ones in the bulk action.
   const picked = useMemo(() => rows.filter((r) => selected.has(r.id)), [rows, selected]);
-  const canMove = canWrite && query.sort === "order" && query.q === "" && active === "all";
+  const canMove = canWrite && sort === "order" && query.q === "" && active === "all";
 
   const fail = (res: Parameters<typeof failureKey>[0]) => toast.error(t(failureKey(res)));
   const toggleActive = async (item: TreatmentItem, next: boolean) => {
@@ -196,7 +203,8 @@ export default function TreatmentsTab({ data, query, canWrite, canImages, refres
         <div className="list-head__main">
           <p className="list-head__count" role="status" aria-live="polite">
             {t("tm.list.count", { n: formatNumber(rows.length) })}
-            {query.sort === "order" ? <span className="tm__list-order"> · {t("tm.list.order")}</span> : null}
+            {sort === "order" ? <span className="tm__list-order"> · {t("tm.list.order")}</span> : null}
+            {sort === "image" ? <span className="tm__list-order"> · {imageNote}</span> : null}
           </p>
           {active !== "all" ? <Pill tone="info">{t(active === "active" ? "tm.stats.active" : "tm.stats.inactive")}</Pill> : null}
           {selectedCategory ? <Pill tone="info">{selectedCategory.name}</Pill> : null}
@@ -206,7 +214,7 @@ export default function TreatmentsTab({ data, query, canWrite, canImages, refres
           <Icon name="sort" size={14} />
           <span>{t("tm.list.sortHint")}</span>
         </p>
-        <SortSelect sort={query.sort} dir={query.dir} onChange={(sort, dir) => replace({ sort, dir })} />
+        <SortSelect sort={sort} dir={query.dir} hasImages={hasImages} onChange={(next, dir) => replace({ sort: next, dir })} />
         {canWrite ? <button type="button" className="btn btn--primary tm__new" onClick={() => setEditing("new")}>{t("tmw.new")}</button> : null}
       </div>
       {canWrite && picked.length > 0 ? (
@@ -227,7 +235,7 @@ export default function TreatmentsTab({ data, query, canWrite, canImages, refres
           {filtered ? <button type="button" className="btn btn--ghost" onClick={reset}>{t("tm.find.reset")}</button> : null}
         </div>
       ) : (
-        <TreatmentTable rows={rows} sort={query.sort} dir={query.dir} onSort={sortBy} onAliases={(item) => setAliasesId(item.id)} actions={actions} />
+        <TreatmentTable rows={rows} sort={sort} dir={query.dir} onSort={sortBy} onAliases={(item) => setAliasesId(item.id)} hasImages={hasImages} actions={actions} />
       )}
 
       {aliasesOf ? <AliasDialog item={aliasesOf} canWrite={canWrite} onChanged={refresh} onClose={() => setAliasesId(0)} /> : null}
@@ -299,9 +307,11 @@ function SearchBox({ q, onChange }: { q: string; onChange: (q: string) => void }
 }
 
 /** On narrow screens the column headings are hidden, so the order is chosen here instead. */
-function SortSelect({ sort, dir, onChange }: { sort: TreatmentSortKey; dir: SortDir; onChange: (sort: TreatmentSortKey, dir: SortDir) => void }) {
+function SortSelect({ sort, dir, hasImages, onChange }: { sort: TreatmentSortKey; dir: SortDir; hasImages: boolean; onChange: (sort: TreatmentSortKey, dir: SortDir) => void }) {
   const t = useT();
-  const keys = TREATMENT_SORT_KEYS.filter((key) => key !== "hospitals");
+  const keys = TREATMENT_SORT_KEYS.filter((key) => key !== "hospitals" && (key !== "image" || hasImages));
+  // The image order is named by what comes first, not by a direction.
+  const dirLabel = (key: TreatmentSortKey, d: SortDir): string => (key === "image" ? t(d === "asc" ? "tm.list.sortDir.missingFirst" : "tm.list.sortDir.presentFirst") : t(d === "asc" ? "tm.list.sortDir.asc" : "tm.list.sortDir.desc"));
   return (
     <label className="tm__sort-select">
       <span className="sr-only">{t("tm.list.sortBy")}</span>
@@ -318,8 +328,8 @@ function SortSelect({ sort, dir, onChange }: { sort: TreatmentSortKey; dir: Sort
             <option key={key} value="order:asc">{t("tm.list.order")}</option>
           ) : (
             <optgroup key={key} label={t(SORT_LABELS[key])}>
-              <option value={`${key}:asc`}>{t(SORT_LABELS[key])} · {t("tm.list.sortDir.asc")}</option>
-              <option value={`${key}:desc`}>{t(SORT_LABELS[key])} · {t("tm.list.sortDir.desc")}</option>
+              <option value={`${key}:asc`}>{t(SORT_LABELS[key])} · {dirLabel(key, "asc")}</option>
+              <option value={`${key}:desc`}>{t(SORT_LABELS[key])} · {dirLabel(key, "desc")}</option>
             </optgroup>
           ),
         )}
