@@ -5177,8 +5177,10 @@ html:has(.nt-bbar) { scroll-padding-bottom: 96px; }
 
 /* Settlement */
 .st-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.st-form { display: flex; flex-direction: column; gap: 12px; }
-.st-form__hint { margin: -4px 0 0; font-size: 12px; }
+.st-form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+/* A field keeps its own height in a column (its default basis is a width, meant for filter rows). */
+.st-form > .field, .pay-dr__confirm > .field { flex: none; }
+.st-form__hint { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: -4px 0 0; font-size: 12px; }
 dialog.dialog.st-dialog { width: min(480px, calc(100% - 24px)); }
 .st-ledger { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
 .st-ledger__row { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); display: flex; flex-direction: column; gap: 4px; }
