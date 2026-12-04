@@ -26,11 +26,9 @@ verified significant content updates; neither deployment time nor file mtime
 is an appropriate substitute. A database-backed sitemap covering records beyond
 the supplied snapshot remains a separate extension.
 
-## Regenerate and validate the separate cleaned candidate
+## Validate canonical URLs
 
 ```sh
-python3 scripts/build_seoulbeauty_sitemap.py /path/to/seoulbeauty_SEO.zip
-python3 tests/seo/test_sitemap.py
 php -n tests/seo/canonical_test.php
 ```
 

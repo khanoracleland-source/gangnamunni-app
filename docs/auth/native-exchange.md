@@ -74,11 +74,6 @@ files are excluded from backup/transfer because Keystore keys do not transfer.
 A normal app update preserves data; reinstall/data-clear and downgrade to a
 pre-v2 build are not session-preserving update tests.
 
-Run the deployed API check with Python 3 and curl (TLS verification enabled):
-`python3 scripts/auth/check_native_auth.py https://hms.seoulbeauty.app`.
-This checks readiness with invalid credentials; it does not replace an actual
-signed-in device test or schema review. A nonzero exit blocks release.
-
 For real HTTP handler regression checks against a disposable local MySQL:
 `APP_AUTH_TEST_SOCKET=/path/mysql.sock php -n tests/regression/native_auth_http.php`.
 The script creates/drops its own randomized schema, starts/stops a local PHP
@@ -110,8 +105,7 @@ invalid code. Both dependencies can produce the same `exchange_unavailable`
 response. Safe server logs now include a stage name, exception class and
 numeric code, never exception messages or credential values.
 
-Run `php scripts/auth/inspect_native_auth.php /actual/path/to/hairwang_full`
-on the server for a read-only file/schema/CLI preflight. CLI key availability
+CLI key availability
 does not prove PHP-FPM/Apache worker key availability. Confirm that Laravel
 migrations and both PHP dbconfig entry points target the intended database.
 Passing invalid-credential smoke checks does not prove successful issuance;

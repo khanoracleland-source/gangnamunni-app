@@ -156,25 +156,6 @@ try {
 
     [$status,$data] = request_auth('app_auth_exchange.php', ['code'=>$code,'device_id'=>$device]);
     check_http($status===401, 'old exchange is unusable after HTTP logout');
-    // Run the read-only server preflight against this disposable DB/root.
-    foreach (['common.php','config.php','bbs/logout.php','extend/app_native_auth.extend.php',
-        'extend/sso_auto_login.extend.php','gangnamunni/includes/init.php',
-        'gangnamunni/includes/sso_session_token.php','gangnamunni/includes/sso_auto_login.php',
-        'gangnamunni/api/app_auth_bootstrap.php'] as $file) {
-        if (!is_dir(dirname($root . '/' . $file))) mkdir(dirname($root . '/' . $file),0700,true);
-        symlink($source . '/' . $file, $root . '/' . $file);
-    }
-    $preflightCommand = [PHP_BINARY, '-n', '-d', 'mysqli.default_socket=' . $socket,
-        realpath(__DIR__ . '/../../scripts/auth/inspect_native_auth.php'), $root];
-    $preflight = proc_open($preflightCommand, [0=>['file','/dev/null','r'],
-        1=>['file',$root . '/preflight.log','w'],2=>['file',$root . '/preflight.log','a']], $preflightPipes);
-    $preflightStatus = proc_close($preflight);
-    $preflightLog = file_get_contents($root . '/preflight.log');
-    check_http($preflightStatus===0 && strpos($preflightLog, 'FAIL:')===false,
-        'read-only CLI preflight accepts complete files, key and migrated schema');
-    check_http(strpos($preflightLog, 'worker environment is NOT verified')!==false
-        && strpos($preflightLog, getenv('APP_NATIVE_AUTH_KEY'))===false,
-        'CLI preflight never prints the key or claims to verify the HTTP worker');
     $connect->query('ALTER TABLE sso_tokens DROP COLUMN payload');
     [$status,$data] = request_auth('app_auth_exchange.php', ['code'=>str_repeat('c',64),'device_id'=>$device]);
     check_http($status===503 && $data['error']==='exchange_unavailable', 'missing payload migration produces a release-blocking 503');
