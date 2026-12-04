@@ -2275,6 +2275,7 @@ export type FeeRateItem = { id: number; payMethod: PayMethod; rateBp: number; ef
 /** A confirmed rate that ends soon (or ended) and has no later rate to follow it. Only a super admin gets them. */
 export type FeeAlert = { payMethod: PayMethod; rateBp: number; validUntil: string; daysLeft: number; level: "notice" | "urgent" | "expired" };
 export type FeeRates = { today: string; current: Partial<Record<"card" | "bank_transfer", { rateBp: number; effectiveFrom: string | null } | null>>; items: FeeRateItem[]; alerts: FeeAlert[];
+  /** The days before the end of a confirmed period from which the warning shows (fixed on the server; settlement is on). */ alertDays: number[];
   /** The server sends end dates and alerts (settlement is on). */ endDates: boolean };
 
 export async function fetchFeeRates(signal?: AbortSignal): Promise<ApiResult<FeeRates>> {
@@ -2295,7 +2296,8 @@ export async function fetchFeeRates(signal?: AbortSignal): Promise<ApiResult<Fee
     const level = str(a.level);
     return { payMethod: payMethod(a.payMethod), rateBp: num(a.rateBp), validUntil: str(a.validUntil), daysLeft: num(a.daysLeft), level: (level === "expired" || level === "urgent" ? level : "notice") as FeeAlert["level"] };
   }).filter((a) => a.validUntil !== "");
-  return { ok: true, data: { today: str(d.today), current, items, alerts, endDates: Array.isArray(d.alerts) } };
+  const alertDays = list(d.alertDays).map(num).filter((n) => Number.isInteger(n) && n >= 1);
+  return { ok: true, data: { today: str(d.today), current, items, alerts, alertDays, endDates: Array.isArray(d.alerts) } };
 }
 /** Super admin only. Both writers answer with the shared write result: a refused field is in `fields`. */
 export async function createFeeRate(input: { payMethod: "card" | "bank_transfer"; rateBp: number; effectiveFrom: string; validUntil?: string }): Promise<WriteResult<Json>> {
