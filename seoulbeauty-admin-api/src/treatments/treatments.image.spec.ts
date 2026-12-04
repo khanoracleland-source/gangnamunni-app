@@ -182,6 +182,20 @@ describe('admin API: default image of a treatment (upload)', () => {
       expect(r.body.error).toBe('uploads_unavailable');
       await noTemp();
     });
+    it('a root the service may only enter, with a writable uploads/treatments folder below it -> the file is stored', async () => {
+      if (process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0)) return;
+      await fs.mkdir(path.join(root, 'uploads', 'treatments'), { recursive: true });
+      await fs.chmod(root, 0o555);
+      let r: Awaited<ReturnType<typeof upload>>;
+      try {
+        r = await upload(10, { buf: jpeg(), name: 'a.jpg' });
+      } finally {
+        await fs.chmod(root, 0o755);
+      }
+      expect(r.status).toBe(200);
+      expect(await stored()).toHaveLength(1);
+      await noTemp();
+    });
     it('a database failure removes the file it just stored', async () => {
       rwFails = true;
       const r = await upload(10, { buf: jpeg(), name: 'a.jpg' });

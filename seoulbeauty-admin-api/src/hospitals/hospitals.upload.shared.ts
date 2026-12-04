@@ -21,14 +21,18 @@ export function rethrowIfWriteUnavailable(e: unknown, log: Logger): void {
   }
 }
 
-/** The upload root when it is an absolute path to a folder this process can write to; otherwise 503 (the reason goes to the log only). */
+/**
+ * The upload root when it is an absolute path to a folder this process can enter; otherwise 503 (the reason goes to the log only).
+ * Writing is not asked of the root itself: the service is given write access only to the upload folders below it (ACL / group,
+ * systemd ReadWritePaths), and a folder that cannot be written answers 503 where the file is stored.
+ */
 export async function resolveUploadRoot(log: Logger): Promise<string> {
   const root = process.env.ADMIN_UPLOAD_ROOT || '';
   try {
     if (!root || !path.isAbsolute(root)) throw new Error('ADMIN_UPLOAD_ROOT is empty or not an absolute path');
     const st = await fs.stat(root);
     if (!st.isDirectory()) throw new Error('ADMIN_UPLOAD_ROOT is not a directory');
-    await fs.access(root, fsc.W_OK | fsc.X_OK);
+    await fs.access(root, fsc.X_OK);
     return path.resolve(root);
   } catch (e) {
     log.warn(`upload root unusable: ${(e as { code?: string; message?: string })?.code || (e as Error)?.message}`);
