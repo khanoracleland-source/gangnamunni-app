@@ -4,5 +4,14 @@
 # No trailing slash on purpose: the dashboard is served at /admin-next itself (Next answers
 # /admin-next/ with a redirect to it), so a "/admin-next/" rule would miss the page.
 # /admin-next/api/* is forwarded by Next itself to the admin API (127.0.0.1:3300); no extra rule.
+# Optional (opt-in, remove the leading "#" of the three lines): requests that still arrive on hms.seoulbeauty.app
+# are sent to the single public host, so the panel address is always https://seoulbeauty.app/admin-next/...
+# Keep these lines ABOVE the ProxyPass lines. Session cookies are per host: an admin signed in on hms signs in once more.
+# 302 on purpose (a 301 is remembered by browsers and cannot be taken back). The path and the query string are kept.
+# Check: curl -sI https://hms.seoulbeauty.app/admin-next/banners   -> 302, Location: https://seoulbeauty.app/admin-next/banners
+#        curl -s -o /dev/null -w '%{http_code}\n' https://seoulbeauty.app/admin-next   -> 200
+#RewriteEngine On
+#RewriteCond %{HTTP_HOST} ^hms\.seoulbeauty\.app$ [NC]
+#RewriteRule ^/admin-next(/.*)?$ https://seoulbeauty.app/admin-next$1 [R=302,L]
 ProxyPass        /admin-next http://127.0.0.1:3400/admin-next retry=0 timeout=30
 ProxyPassReverse /admin-next http://127.0.0.1:3400/admin-next
