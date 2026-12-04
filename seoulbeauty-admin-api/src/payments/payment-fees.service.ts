@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException, Inject, Inje
 import { settlementEnabled } from '../admin-auth/admin.guard';
 import { DB, Db, DB_RW, RwDb, RwDbProvider } from '../db/db.module';
 import { isMissingObject } from '../hospitals/hospitals.treatments.logic';
-import { FEE_METHODS, FeeMethod, feeExpiryAlerts, orderError, parseAlertDays, parseFeeBody, rateAt, removable } from './payment-fees.logic';
+import { ALERT_DAYS, FEE_METHODS, FeeMethod, feeExpiryAlerts, orderError, parseFeeBody, rateAt, removable } from './payment-fees.logic';
 import { seoulToday } from './payments.logic';
 
 /** `validUntil` is present only with ADMIN_SETTLEMENT=1. */
@@ -45,8 +45,8 @@ export class PaymentFeesService {
       return [m, bp === null ? null : { rateBp: bp, effectiveFrom: from }];
     }));
     // Settlement: methods whose confirmed period is about to end (or has ended) with no later rate entered. Super admins only (the fee page is theirs).
-    const alerts = settlementEnabled() && showAuthors ? feeExpiryAlerts(items, today, parseAlertDays(process.env.ADMIN_FEE_ALERT_DAYS)) : undefined;
-    return { methods: FEE_METHODS, today, current, items, ...(alerts ? { alerts } : {}) };
+    const alerts = settlementEnabled() && showAuthors ? feeExpiryAlerts(items, today) : undefined;
+    return { methods: FEE_METHODS, today, current, items, ...(alerts ? { alerts, alertDays: [...ALERT_DAYS] } : {}) };
   }
 
   async create(actor: FeeActor, body: unknown): Promise<{ item: FeeRateItem }> {

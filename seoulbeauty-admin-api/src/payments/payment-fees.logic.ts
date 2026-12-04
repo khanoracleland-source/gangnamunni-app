@@ -74,15 +74,8 @@ export const removable = (effectiveFrom: string, today: string = seoulToday()): 
 // ───────── end of a confirmed period ─────────
 export type ExpiryLevel = 'notice' | 'urgent' | 'expired';
 export interface FeeExpiryAlert { payMethod: FeeMethod; rateBp: number; validUntil: string; daysLeft: number; level: ExpiryLevel }
-export const DEFAULT_ALERT_DAYS: readonly number[] = [30, 14];
-
-/** "30,14" -> [30, 14] (largest first); anything unusable -> the default. */
-export function parseAlertDays(raw: string | undefined): number[] {
-  const parts = (raw ?? '').split(',').map((x) => x.trim()).filter((x) => x !== '');
-  const days = parts.map((x) => (/^\d{1,3}$/.test(x) ? Number(x) : NaN));
-  if (!days.length || days.some((d) => !Number.isInteger(d) || d < 1)) return [...DEFAULT_ALERT_DAYS];
-  return [...new Set(days)].sort((a, b) => b - a);
-}
+/** The warning starts this many days before the end of a confirmed period. Fixed: not a setting. */
+export const ALERT_DAYS: readonly number[] = [14];
 
 const dayNumber = (iso: string): number => { const [y, m, d] = iso.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); };
 
@@ -90,7 +83,7 @@ const dayNumber = (iso: string): number => { const [y, m, d] = iso.split('-').ma
  * Methods whose rate in force has a confirmed end date that is near (inside the widest window), or already passed, and for which no later rate has been entered
  * (a row starting on the day after the end date, or earlier, is the confirmation). The level is `urgent` inside the narrowest window.
  */
-export function feeExpiryAlerts(rows: FeeRate[], today: string, windows: readonly number[] = DEFAULT_ALERT_DAYS): FeeExpiryAlert[] {
+export function feeExpiryAlerts(rows: FeeRate[], today: string, windows: readonly number[] = ALERT_DAYS): FeeExpiryAlert[] {
   const widest = Math.max(...windows);
   const narrowest = Math.min(...windows);
   const out: FeeExpiryAlert[] = [];

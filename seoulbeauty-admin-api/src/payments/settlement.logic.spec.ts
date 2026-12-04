@@ -1,4 +1,4 @@
-import { feeExpiryAlerts, parseAlertDays, parseFeeBody } from './payment-fees.logic';
+import { ALERT_DAYS, feeExpiryAlerts, parseFeeBody } from './payment-fees.logic';
 import { isConfirmedOn, netOf, parseDayArg, planMoves, rateRowOn } from './settlement.logic';
 
 const rates = [
@@ -58,17 +58,18 @@ describe('fee periods: end date and reminders', () => {
     expect(parseFeeBody({ ...body, validUntil: 'soon' }, '2026-12-03', true)).toMatchObject({ ok: false, errors: { validUntil: 'bad_format' } });
     expect(parseFeeBody({ ...body, validUntil: null }, '2026-12-03', true)).toEqual({ ok: true, plan: { payMethod: 'card', rateBp: 150, effectiveFrom: '2026-12-24' } });
   });
-  it('reads the reminder days from the setting, falling back to 30 and 14', () => {
-    expect(parseAlertDays(undefined)).toEqual([30, 14]);
-    expect(parseAlertDays('7, 21,21')).toEqual([21, 7]);
-    for (const bad of ['', 'a', '0', '30,x', '-5']) expect(parseAlertDays(bad)).toEqual([30, 14]);
-  });
-  it('warns inside the widest window: notice, then urgent, then expired', () => {
+  it('the warning is fixed at 14 days before the end: quiet before, urgent inside, then expired', () => {
+    expect(ALERT_DAYS).toEqual([14]);
     const rows = [{ payMethod: 'bank_transfer' as const, rateBp: 100, effectiveFrom: '2026-08-14', validUntil: '2027-02-13' }];
     expect(feeExpiryAlerts(rows, '2026-12-03')).toEqual([]);            // 72 days away
-    expect(feeExpiryAlerts(rows, '2027-01-14')).toEqual([{ payMethod: 'bank_transfer', rateBp: 100, validUntil: '2027-02-13', daysLeft: 30, level: 'notice' }]);
-    expect(feeExpiryAlerts(rows, '2027-01-30')[0]).toMatchObject({ daysLeft: 14, level: 'urgent' });
+    expect(feeExpiryAlerts(rows, '2027-01-29')).toEqual([]);            // 15 days away
+    expect(feeExpiryAlerts(rows, '2027-01-30')).toEqual([{ payMethod: 'bank_transfer', rateBp: 100, validUntil: '2027-02-13', daysLeft: 14, level: 'urgent' }]);
     expect(feeExpiryAlerts(rows, '2027-02-14')[0]).toMatchObject({ daysLeft: -1, level: 'expired' });
+  });
+  it('with several windows the first is a notice and the narrowest is urgent', () => {
+    const rows = [{ payMethod: 'bank_transfer' as const, rateBp: 100, effectiveFrom: '2026-08-14', validUntil: '2027-02-13' }];
+    expect(feeExpiryAlerts(rows, '2027-01-14', [30, 14])[0]).toMatchObject({ daysLeft: 30, level: 'notice' });
+    expect(feeExpiryAlerts(rows, '2027-01-30', [30, 14])[0]).toMatchObject({ daysLeft: 14, level: 'urgent' });
   });
   it('stays quiet once the next rate (starting the day after the end) is entered, and per method', () => {
     const rows = [
@@ -76,7 +77,7 @@ describe('fee periods: end date and reminders', () => {
       { payMethod: 'card' as const, rateBp: 150, effectiveFrom: '2027-02-14', validUntil: null },
       { payMethod: 'bank_transfer' as const, rateBp: 100, effectiveFrom: '2026-08-14', validUntil: '2027-02-13' },
     ];
-    expect(feeExpiryAlerts(rows, '2027-01-20').map((a) => a.payMethod)).toEqual(['bank_transfer']);
+    expect(feeExpiryAlerts(rows, '2027-02-01').map((a) => a.payMethod)).toEqual(['bank_transfer']);
     expect(feeExpiryAlerts([{ ...rows[0], validUntil: null }], '2027-02-10')).toEqual([]); // no end date, nothing to confirm
   });
   it('uses custom windows', () => {

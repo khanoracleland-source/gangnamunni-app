@@ -29,12 +29,18 @@ describe('fee rates with the settlement switch', () => {
   });
   it('on: returns the end date and a red alert for super admins when the period is about to end', async () => {
     on();
-    const { svc, ro } = make([{ id: 1, pay_method: 'bank_transfer', rate_bp: 100, effective_from: '2026-01-01', valid_until: inDays(20), created_by_name: 'boss', created_at: 'x' }]);
+    process.env.ADMIN_FEE_ALERT_DAYS = '60'; // the old setting is no longer read: the warning is fixed at 14 days
+    const { svc, ro } = make([{ id: 1, pay_method: 'bank_transfer', rate_bp: 100, effective_from: '2026-01-01', valid_until: inDays(10), created_by_name: 'boss', created_at: 'x' }]);
     const r = await svc.list(true);
     expect((ro.query.mock.calls as unknown as [string][])[0][0]).toMatch(/valid_until/);
-    expect(r.items[0].validUntil).toBe(inDays(20));
-    expect(r.alerts).toEqual([{ payMethod: 'bank_transfer', rateBp: 100, validUntil: inDays(20), daysLeft: 20, level: 'notice' }]);
-    expect((await svc.list(false)).alerts).toBeUndefined(); // hospital accounts get none
+    expect(r.items[0].validUntil).toBe(inDays(10));
+    expect(r.alerts).toEqual([{ payMethod: 'bank_transfer', rateBp: 100, validUntil: inDays(10), daysLeft: 10, level: 'urgent' }]);
+    expect(r.alertDays).toEqual([14]);
+    const far = make([{ id: 1, pay_method: 'bank_transfer', rate_bp: 100, effective_from: '2026-01-01', valid_until: inDays(20), created_by_name: 'boss', created_at: 'x' }]);
+    expect((await far.svc.list(true)).alerts).toEqual([]); // 20 days away: not yet
+    const hospital = await svc.list(false); // hospital accounts get none
+    expect(hospital.alerts).toBeUndefined();
+    expect(hospital).not.toHaveProperty('alertDays');
   });
   it('on: a new rate may carry the end date of its confirmed period', async () => {
     on();
