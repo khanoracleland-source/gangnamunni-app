@@ -521,6 +521,7 @@ function BasicInfo({ detail }: { detail: HospitalDetailData }) {
         <Field label={t("h.f.sns")}><WebLink value={h.snsUrl} /></Field>
         <Field label={t("h.f.kakao")}><WebLink value={h.kakaoChannelUrl} /></Field>
         <Field label={t("h.f.intro")} wide><span className="prewrap">{orDash(h.introduction)}</span></Field>
+        {h.applicationMemo ? <Field label={t("h.f.applyMemo")} wide><span className="prewrap">{h.applicationMemo}</span></Field> : null}
         {h.appliedBy ? (
           <>
             <Field label={t("h.f.appliedBy")}>{h.appliedBy}</Field>

@@ -79,6 +79,9 @@ GRANT SELECT (id, name, owner_name, business_number, introduction, address, phon
   categories, badges, treatment_tags, subway_names, business_hours, latitude, longitude, status, is_active, ad_grade, rating, review_count,
   show_rating, has_unreviewed_changes, main_image_url, profile_image_url, applied_by, applied_at, created_at, updated_at,
   cert_business, cert_medical) ON <DB_NAME>.gangnamunni_hospitals TO 'sb_admin_ro'@'localhost';
+-- the detail page of a pending application shows the applicant's message, which the public form stores in `description`
+GRANT SELECT (description) ON <DB_NAME>.gangnamunni_hospitals TO 'sb_admin_ro'@'127.0.0.1';
+GRANT SELECT (description) ON <DB_NAME>.gangnamunni_hospitals TO 'sb_admin_ro'@'localhost';
 -- optional column (migration hospital_kakao_channel_20261113.sql); skip these two lines if it is not installed
 GRANT SELECT (kakao_channel_url) ON <DB_NAME>.gangnamunni_hospitals TO 'sb_admin_ro'@'127.0.0.1';
 GRANT SELECT (kakao_channel_url) ON <DB_NAME>.gangnamunni_hospitals TO 'sb_admin_ro'@'localhost';

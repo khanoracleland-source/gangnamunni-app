@@ -158,7 +158,7 @@ export function treatmentOptionsQuery(s: Scope): Query {
 export function detailQuery(s: Scope, id: number): Query {
   const scope = scopeSql(s, 'h.id');
   return {
-    sql: `SELECT h.id, h.name, h.owner_name, h.business_number, h.introduction, h.address, h.phone, h.email,
+    sql: `SELECT h.id, h.name, h.owner_name, h.business_number, h.introduction, h.description, h.address, h.phone, h.email,
        h.contact_name, h.contact_phone, h.website, h.sns_url,
        h.categories, h.badges, h.treatment_tags, h.subway_names, h.business_hours, h.latitude, h.longitude,
        h.status, h.is_active, h.ad_grade, h.rating, h.review_count, h.show_rating, h.has_unreviewed_changes,
@@ -356,6 +356,9 @@ export function buildDetail(d: DetailRows) {
       profileImageUrl: str(h.profile_image_url),
       appliedBy: str(h.applied_by),
       appliedAt: dateOrNull(h.applied_at),
+      // The public application form (applied_by "about_...") stores the applicant's message in `description`. Any other row, and
+      // every hospital once approved, keeps its own text there, which is not shown as a message.
+      applicationMemo: str(h.status) === 'pending' && str(h.applied_by).startsWith('about_') ? str(h.description) : '',
       createdAt: dateOrNull(h.created_at),
       updatedAt: dateOrNull(h.updated_at),
     },

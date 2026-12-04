@@ -17,7 +17,7 @@ const admin = (role: string, hospitalId: number | null = null) => ({ id: 7, user
 /** Two approved hospitals (12, 13); 14 is a pending application, 15 a rejected one. */
 const HOSPITALS: Record<number, Record<string, unknown>> = {
   12: {
-    id: 12, name: '서울의원', owner_name: '김원장', business_number: '123-45-67890', introduction: '소개', address: '서울 강남구', phone: '02-000-0000',
+    id: 12, name: '서울의원', owner_name: '김원장', business_number: '123-45-67890', introduction: '소개', description: '한 줄 설명', address: '서울 강남구', phone: '02-000-0000',
     email: 'a@example.com', contact_name: '담당', contact_phone: '010-0000-0000', website: 'https://example.com', sns_url: '',
     categories: '["피부","성형"]', badges: '[]', treatment_tags: '보톡스, 필러', subway_names: null, business_hours: '{"mon":"09:00-18:00"}',
     latitude: 37.5, longitude: 127.03, status: 'approved', is_active: 1, ad_grade: 'A', rating: 4.5, review_count: 10, show_rating: 1,
@@ -32,6 +32,7 @@ const HOSPITALS: Record<number, Record<string, unknown>> = {
   14: {
     id: 14, name: '신청의원', owner_name: '박원장', status: 'pending', is_active: 0, ad_grade: 'none', rating: null, review_count: 0, show_rating: 0, has_unreviewed_changes: 1,
     categories: '["피부"]', created_at: '2026-11-15 10:00:00', applied_by: 'member9', applied_at: '2026-11-15 09:00:00', has_cert_business: 1, has_cert_medical: 1,
+    description: '신청 병원 소개',
   },
   15: {
     id: 15, name: '반려의원', status: 'rejected', is_active: 0, ad_grade: 'none', rating: null, review_count: 0, show_rating: 0, has_unreviewed_changes: 0,
@@ -325,7 +326,7 @@ describe('admin API: hospitals (list, treatment options, detail)', () => {
           categories: ['피부', '성형'], badges: [], treatmentTags: ['보톡스', '필러'], subwayNames: [], businessHours: { mon: '09:00-18:00' },
           latitude: 37.5, longitude: 127.03, status: 'approved', isActive: true, adGrade: 'A', rating: 4.5, reviewCount: 10, showRating: true,
           hasUnreviewedChanges: true, mainImageUrl: 'uploads/hospitals/12/main.jpg', profileImageUrl: 'https://cdn.example.com/p.jpg',
-          appliedBy: 'member1', appliedAt: '2026-10-01 09:00:00', createdAt: '2026-10-02 10:00:00', updatedAt: '2026-11-01 11:00:00',
+          appliedBy: 'member1', appliedAt: '2026-10-01 09:00:00', applicationMemo: '', createdAt: '2026-10-02 10:00:00', updatedAt: '2026-11-01 11:00:00',
         },
         documents: { business: true, medical: false }, documentsEditable: false,
         images: [{ id: 3, url: 'uploads/hospitals/12/a.jpg', type: 'interior', sortOrder: 1, isActive: true }],
@@ -360,7 +361,8 @@ describe('admin API: hospitals (list, treatment options, detail)', () => {
       process.env.ADMIN_HOSPITALS_DOCUMENTS = '1';
       try {
         const r = await get('/v1/hospitals/14', SUPER).expect(200);
-        expect(r.body.hospital).toMatchObject({ id: 14, name: '신청의원', status: 'pending', appliedBy: 'member9' });
+        // applied through the member form: its description is the hospital's own text, not a message
+        expect(r.body.hospital).toMatchObject({ id: 14, name: '신청의원', status: 'pending', appliedBy: 'member9', applicationMemo: '' });
         expect(r.body.documentsEditable).toBe(false);
         expect(r.body.documents).toEqual({ business: true, medical: true });
         // the owner edits of an application are not listed

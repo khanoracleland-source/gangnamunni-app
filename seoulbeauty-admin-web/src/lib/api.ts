@@ -389,6 +389,8 @@ export type HospitalDetail = {
     profileImageUrl: string;
     appliedBy: string;
     appliedAt: string;
+    /** What the applicant wrote on the public application form; only a pending application has it. */
+    applicationMemo: string;
     createdAt: string;
     updatedAt: string;
   };
@@ -443,6 +445,7 @@ export async function fetchHospital(id: number, signal?: AbortSignal): Promise<A
         profileImageUrl: str(h.profileImageUrl),
         appliedBy: text(h.appliedBy),
         appliedAt: str(h.appliedAt),
+        applicationMemo: str(h.applicationMemo),
         createdAt: str(h.createdAt),
         updatedAt: str(h.updatedAt),
       },

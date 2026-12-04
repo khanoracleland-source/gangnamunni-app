@@ -206,3 +206,14 @@ describe('row mapping', () => {
     expect(d.hospital.businessHours).toEqual({});
   });
 });
+
+describe('buildDetail: the applicant\'s message', () => {
+  const memo = (hospital: Record<string, unknown>) => buildDetail({ hospital, images: [], doctors: [], revisions: [] }).hospital.applicationMemo;
+  it('only a pending application sent through the public form carries it', () => {
+    expect(memo({ id: 1, status: 'pending', applied_by: 'about_203.0.113.7_1800000000', description: '오후에 연락 주세요' })).toBe('오후에 연락 주세요');
+    expect(memo({ id: 1, status: 'pending', applied_by: 'about_203.0.113.7_1800000000', description: null })).toBe('');
+    expect(memo({ id: 1, status: 'approved', applied_by: 'about_203.0.113.7_1800000000', description: '오후에 연락 주세요' })).toBe('');
+    expect(memo({ id: 1, status: 'pending', applied_by: 'member9', description: '병원 소개' })).toBe('');
+    expect(memo({ id: 1, status: 'pending', applied_by: null, description: '병원 소개' })).toBe('');
+  });
+});
